@@ -1,5 +1,7 @@
 # ClaimDesk
 
+[![CI](https://github.com/KaungShanOo/ClaimDesk/actions/workflows/ci.yml/badge.svg)](https://github.com/KaungShanOo/ClaimDesk/actions/workflows/ci.yml)
+
 An insurance claims app: customers submit claims with photos and documents, and adjusters review them and move each claim through to a decision.
 
 > Work in progress. See the [roadmap](#roadmap).
