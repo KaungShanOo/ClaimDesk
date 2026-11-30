@@ -1,9 +1,11 @@
 package com.kaungshanoo.claimdesk.web;
 
 import com.kaungshanoo.claimdesk.auth.AuthExceptions.EmailAlreadyRegisteredException;
+import com.kaungshanoo.claimdesk.claim.ClaimWorkflowException;
 import com.kaungshanoo.claimdesk.auth.AuthExceptions.InvalidCredentialsException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -24,6 +26,25 @@ public class ApiExceptionHandler {
                 .forEach(e -> errors.putIfAbsent(e.getField(), e.getDefaultMessage()));
         problem.setProperty("errors", errors);
         return problem;
+    }
+
+    @ExceptionHandler(InvalidFieldException.class)
+    ProblemDetail invalidField(InvalidFieldException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Some fields are invalid");
+        problem.setProperty("errors", Map.of(ex.getField(), ex.getMessage()));
+        return problem;
+    }
+
+    @ExceptionHandler(ClaimWorkflowException.class)
+    ProblemDetail workflow(ClaimWorkflowException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** Someone else changed the same record between our read and our write. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail concurrentUpdate(OptimisticLockingFailureException ex) {
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT, "This claim was just updated by someone else. Reload it and try again.");
     }
 
     @ExceptionHandler(NotFoundException.class)

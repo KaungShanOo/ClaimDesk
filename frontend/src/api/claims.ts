@@ -30,6 +30,21 @@ export interface Claim {
   updatedAt: string
 }
 
+export interface ClaimEvent {
+  id: string
+  fromStatus: ClaimStatus | null
+  toStatus: ClaimStatus
+  note: string | null
+  actor: { fullName: string; role: 'CUSTOMER' | 'ADJUSTER' }
+  at: string
+}
+
+/** A claim with its history and the statuses the viewer may move it to (empty for customers). */
+export interface ClaimDetail extends Claim {
+  history: ClaimEvent[]
+  nextStatuses: ClaimStatus[]
+}
+
 export interface Page<T> {
   items: T[]
   page: number
@@ -67,7 +82,14 @@ export const listClaims = (token: string | null, filters: ClaimFilters = {}, siz
   api<Page<Claim>>(`/claims?${claimQuery(filters, size)}`, { token })
 
 export const getClaim = (token: string | null, id: string) =>
-  api<Claim>(`/claims/${encodeURIComponent(id)}`, { token })
+  api<ClaimDetail>(`/claims/${encodeURIComponent(id)}`, { token })
+
+export const moveClaim = (token: string | null, id: string, status: ClaimStatus, note: string) =>
+  api<ClaimDetail>(`/claims/${encodeURIComponent(id)}/transitions`, {
+    method: 'POST',
+    token,
+    body: { status, note: note.trim() || null },
+  })
 
 export const createClaim = (token: string | null, claim: NewClaim) =>
   api<Claim>('/claims', {

@@ -1,6 +1,8 @@
 package com.kaungshanoo.claimdesk.claim;
 
+import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimDetailResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimResponse;
+import com.kaungshanoo.claimdesk.claim.ClaimDtos.TransitionRequest;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.CreateClaimRequest;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.PageResponse;
 import com.kaungshanoo.claimdesk.web.CurrentUser;
@@ -49,7 +51,15 @@ public class ClaimController {
     }
 
     @GetMapping("/{id}")
-    ClaimResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+    ClaimDetailResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return claims.get(CurrentUser.from(jwt), id);
+    }
+
+    /** Only adjusters move claims through the workflow. */
+    @PostMapping("/{id}/transitions")
+    @PreAuthorize("hasRole('ADJUSTER')")
+    ClaimDetailResponse transition(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody TransitionRequest request) {
+        return claims.transition(CurrentUser.from(jwt), id, request);
     }
 }

@@ -1,14 +1,20 @@
 package com.kaungshanoo.claimdesk.claim;
 
+import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimDetailResponse;
+import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimEventResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.CreateClaimRequest;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.PageResponse;
+import com.kaungshanoo.claimdesk.claim.ClaimDtos.TransitionRequest;
 import com.kaungshanoo.claimdesk.user.Role;
 import com.kaungshanoo.claimdesk.user.UserRepository;
 import com.kaungshanoo.claimdesk.web.CurrentUser;
+import com.kaungshanoo.claimdesk.web.InvalidFieldException;
 import com.kaungshanoo.claimdesk.web.NotFoundException;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -22,11 +28,15 @@ public class ClaimService {
     static final int MAX_PAGE_SIZE = 50;
 
     private final ClaimRepository claims;
+    private final ClaimEventRepository events;
     private final UserRepository users;
+    private final Clock clock;
 
-    public ClaimService(ClaimRepository claims, UserRepository users) {
+    public ClaimService(ClaimRepository claims, ClaimEventRepository events, UserRepository users, Clock clock) {
         this.claims = claims;
+        this.events = events;
         this.users = users;
+        this.clock = clock;
     }
 
     @Transactional
@@ -39,8 +49,10 @@ public class ClaimService {
                 request.incidentDate(),
                 request.description().trim(),
                 request.amountClaimed());
+        claims.save(claim);
+        events.save(claim.submittedBy(customer));
         // Reload with the customer so the response has their name and email
-        return ClaimResponse.from(claims.findWithCustomerById(claims.save(claim).getId()).orElseThrow());
+        return ClaimResponse.from(claims.findWithCustomerById(claim.getId()).orElseThrow());
     }
 
     /** Customers only ever see their own claims; adjusters see all, and can search by customer. */
@@ -64,11 +76,39 @@ public class ClaimService {
 
     /** Another customer's claim looks exactly like a missing one, so IDs can't be probed. */
     @Transactional(readOnly = true)
-    public ClaimResponse get(CurrentUser user, UUID id) {
+    public ClaimDetailResponse get(CurrentUser user, UUID id) {
+        return detail(user, findVisible(user, id));
+    }
+
+    /**
+     * Moves a claim along the workflow (adjusters only) and records who did it and why. If another adjuster
+     * changes the claim at the same moment, the version check fails and this one is rejected with a conflict.
+     */
+    @Transactional
+    public ClaimDetailResponse transition(CurrentUser user, UUID id, TransitionRequest request) {
+        if (request.status() == ClaimStatus.REJECTED && (request.note() == null || request.note().isBlank())) {
+            throw new InvalidFieldException("note", "is required when rejecting a claim");
+        }
+        Claim claim = findVisible(user, id);
+        ClaimEvent event = claim.moveTo(request.status(), users.getReferenceById(user.id()), request.note(), clock.instant());
+        events.save(event);
+        // Flush now so a concurrent change surfaces as a conflict here, not after the response is built
+        claims.saveAndFlush(claim);
+        return detail(user, claim);
+    }
+
+    private Claim findVisible(CurrentUser user, UUID id) {
         return claims.findWithCustomerById(id)
                 .filter(claim -> user.role() == Role.ADJUSTER || claim.getCustomer().getId().equals(user.id()))
-                .map(ClaimResponse::from)
                 .orElseThrow(() -> new NotFoundException("Claim not found"));
+    }
+
+    private ClaimDetailResponse detail(CurrentUser user, Claim claim) {
+        var history = events.findByClaimIdOrderByCreatedAtAsc(claim.getId()).stream()
+                .map(ClaimEventResponse::from)
+                .toList();
+        var next = user.role() == Role.ADJUSTER ? claim.getStatus().next() : Set.<ClaimStatus>of();
+        return new ClaimDetailResponse(ClaimResponse.from(claim), history, next);
     }
 
     String nextReference() {

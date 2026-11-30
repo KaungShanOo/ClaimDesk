@@ -42,8 +42,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         User customer = seed("customer@demo.claimdesk.dev", "Demo Customer", Role.CUSTOMER);
-        seed("adjuster@demo.claimdesk.dev", "Demo Adjuster", Role.ADJUSTER);
-        demoClaims.seedFor(customer);
+        User adjuster = seed("adjuster@demo.claimdesk.dev", "Demo Adjuster", Role.ADJUSTER);
+        demoClaims.seedFor(customer, adjuster);
     }
 
     private User seed(String email, String name, Role role) {

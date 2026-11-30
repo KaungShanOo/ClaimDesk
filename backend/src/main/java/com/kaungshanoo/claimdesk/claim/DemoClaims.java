@@ -2,6 +2,8 @@ package com.kaungshanoo.claimdesk.claim;
 
 import com.kaungshanoo.claimdesk.user.User;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import org.springframework.stereotype.Component;
@@ -11,16 +13,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class DemoClaims {
 
+    private User adjuster;
+
     private final ClaimRepository claims;
+    private final ClaimEventRepository events;
     private final ClaimService service;
 
-    public DemoClaims(ClaimRepository claims, ClaimService service) {
+    public DemoClaims(ClaimRepository claims, ClaimEventRepository events, ClaimService service) {
         this.claims = claims;
+        this.events = events;
         this.service = service;
     }
 
     @Transactional
-    public void seedFor(User customer) {
+    public void seedFor(User customer, User adjuster) {
+        this.adjuster = adjuster;
         if (claims.existsByCustomerId(customer.getId())) {
             return;
         }
@@ -41,7 +48,24 @@ public class DemoClaims {
             User customer, ClaimType type, LocalDate date, String amount, ClaimStatus status, String description) {
         var claim = new Claim(service.nextReference(), customer, type, date, description, new BigDecimal(amount));
         // Submitted the day after the incident, so dates in the demo read naturally
-        claim.backdateForDemo(status, date.plusDays(1).atTime(10, 0).toInstant(ZoneOffset.UTC));
+        Instant submitted = date.plusDays(1).atTime(10, 0).toInstant(ZoneOffset.UTC);
+        claim.backdateForDemo(ClaimStatus.SUBMITTED, submitted);
         claims.save(claim);
+        events.save(claim.submittedBy(customer));
+
+        // Walk the claim through the real workflow, a few days apart, so its history is consistent
+        Instant at = submitted;
+        if (status != ClaimStatus.SUBMITTED) {
+            at = at.plus(Duration.ofDays(1));
+            events.save(claim.moveTo(ClaimStatus.IN_REVIEW, adjuster, null, at));
+        }
+        if (status == ClaimStatus.APPROVED) {
+            at = at.plus(Duration.ofDays(3));
+            events.save(claim.moveTo(status, adjuster, "Receipts check out. Approved in full.", at));
+        } else if (status == ClaimStatus.REJECTED) {
+            at = at.plus(Duration.ofDays(3));
+            events.save(claim.moveTo(status, adjuster,
+                    "Mechanical breakdown isn't covered by this policy; only accident damage is.", at));
+        }
     }
 }

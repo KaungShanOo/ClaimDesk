@@ -1,5 +1,7 @@
 package com.kaungshanoo.claimdesk.claim;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import com.kaungshanoo.claimdesk.user.Role;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -11,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 
@@ -57,6 +60,33 @@ public final class ClaimDtos {
                     claim.getUpdatedAt());
         }
     }
+
+    public record TransitionRequest(
+            @NotNull ClaimStatus status,
+            @Size(max = 1000, message = "must be at most 1000 characters") String note) {}
+
+    public record ActorSummary(String fullName, Role role) {}
+
+    public record ClaimEventResponse(
+            UUID id, ClaimStatus fromStatus, ClaimStatus toStatus, String note, ActorSummary actor, Instant at) {
+        static ClaimEventResponse from(ClaimEvent event) {
+            var actor = event.getActor();
+            return new ClaimEventResponse(
+                    event.getId(),
+                    event.getFromStatus(),
+                    event.getToStatus(),
+                    event.getNote(),
+                    new ActorSummary(actor.getFullName(), actor.getRole()),
+                    event.getCreatedAt());
+        }
+    }
+
+    /**
+     * One claim with its full history, plus the statuses the viewer may move it to
+     * (always empty for customers), so the UI doesn't duplicate the workflow rules.
+     */
+    public record ClaimDetailResponse(
+            @JsonUnwrapped ClaimResponse claim, List<ClaimEventResponse> history, Set<ClaimStatus> nextStatuses) {}
 
     /** A page of results in a stable shape, rather than serializing Spring's Page directly. */
     public record PageResponse<T>(List<T> items, int page, int size, long totalItems, int totalPages) {

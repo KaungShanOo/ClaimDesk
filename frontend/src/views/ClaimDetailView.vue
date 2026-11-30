@@ -41,6 +41,19 @@
           <dd class="mt-1 whitespace-pre-line">{{ claim.description }}</dd>
         </div>
       </dl>
+
+      <ClaimActions
+        v-if="claim.nextStatuses.length > 0"
+        :key="claim.status"
+        class="mt-6"
+        :claim="claim"
+        @updated="claim = $event"
+      />
+
+      <section class="mt-8">
+        <h2 class="font-semibold">History</h2>
+        <ClaimHistory class="mt-4" :history="claim.history" />
+      </section>
     </template>
   </div>
 </template>
@@ -48,8 +61,10 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import ClaimActions from '@/components/claims/ClaimActions.vue'
+import ClaimHistory from '@/components/claims/ClaimHistory.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
-import { CLAIM_TYPES, getClaim, type Claim } from '@/api/claims'
+import { CLAIM_TYPES, getClaim, type ClaimDetail } from '@/api/claims'
 import { ApiError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { formatDate, formatMoney } from '@/utils/format'
@@ -57,7 +72,7 @@ import { formatDate, formatMoney } from '@/utils/format'
 const props = defineProps<{ id: string }>()
 
 const auth = useAuthStore()
-const claim = ref<Claim | null>(null)
+const claim = ref<ClaimDetail | null>(null)
 const error = ref('')
 
 watch(

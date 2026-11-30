@@ -1,6 +1,8 @@
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
 
+const dateTimeFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+
 export const formatMoney = (amount: number) => money.format(amount)
 
 /**
@@ -11,6 +13,9 @@ export function formatDate(value: string): string {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : new Date(value)
   return dateFormat.format(date)
 }
+
+/** A moment in the viewer's own time zone, e.g. "Nov 30, 2026, 4:05 PM". */
+export const formatDateTime = (value: string) => dateTimeFormat.format(new Date(value))
 
 /** Today's date as YYYY-MM-DD in the user's own time zone, for date inputs. */
 export function todayIso(now = new Date()): string {

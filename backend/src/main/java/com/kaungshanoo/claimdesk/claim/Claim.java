@@ -12,9 +12,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Locale;
 import java.util.UUID;
 
 @Entity
@@ -54,6 +56,9 @@ public class Claim {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @Version
+    private long version;
 
     protected Claim() {
         // for JPA
@@ -115,6 +120,39 @@ public class Claim {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    /** The history entry for the claim being filed. */
+    ClaimEvent submittedBy(User customer) {
+        return new ClaimEvent(this, null, ClaimStatus.SUBMITTED, null, customer, createdAt);
+    }
+
+    /**
+     * Moves the claim along the workflow and returns the history entry to save with it.
+     * Rejecting needs a reason, which the customer will see.
+     */
+    ClaimEvent moveTo(ClaimStatus target, User actor, String note, Instant at) {
+        if (!status.canMoveTo(target)) {
+            throw new ClaimWorkflowException(
+                    "A claim that is %s can't be moved to %s".formatted(label(status), label(target)));
+        }
+        String trimmed = note == null || note.isBlank() ? null : note.trim();
+        if (target == ClaimStatus.REJECTED && trimmed == null) {
+            // ClaimService turns a missing reason into a field error first; this guards every other caller
+            throw new IllegalArgumentException("A rejection needs a reason");
+        }
+        ClaimEvent event = new ClaimEvent(this, status, target, trimmed, actor, at);
+        this.status = target;
+        this.updatedAt = at;
+        return event;
+    }
+
+    private static String label(ClaimStatus status) {
+        return status.name().replace('_', ' ').toLowerCase(Locale.ROOT);
+    }
+
+    long getVersion() {
+        return version;
     }
 
     /** Only for seeding demo data: places the claim in the past, in any status. */
