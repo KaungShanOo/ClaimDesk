@@ -12,7 +12,7 @@ An insurance claims app: customers submit claims with photos and documents, and 
 | --- | --- |
 | Backend | Java 17, Spring Boot 4, Spring Security (JWT), Spring Data JPA, Flyway, PostgreSQL |
 | Frontend | Vue 3, TypeScript, Vue Router, Pinia, Tailwind CSS, Vite |
-| Cloud | AWS S3 (AWS SDK v2; moto emulator locally). Planned: Lambda (Python), SES |
+| Cloud | AWS S3 (AWS SDK v2; moto emulator locally). Email over SMTP (Mailpit locally). Planned: Lambda (Python) |
 | Quality | JUnit 5, Testcontainers, Vitest, ESLint, GitHub Actions |
 
 ## Run locally
@@ -20,7 +20,7 @@ An insurance claims app: customers submit claims with photos and documents, and 
 Requires Java 17, Node.js 22 and Docker.
 
 ```bash
-docker compose up -d                  # PostgreSQL on localhost:5433, S3 emulator (moto) on localhost:5050
+docker compose up -d                  # PostgreSQL :5433, S3 emulator (moto) :5050, Mailpit :1025 (inbox at http://localhost:8025)
 
 cd backend && DEMO_ENABLED=true ./mvnw spring-boot:run  # API on http://localhost:8080
 
@@ -69,7 +69,7 @@ cd frontend && npx vitest run      # component tests
 - [x] Claim workflow: Submitted → In review → Approved / Rejected, with a full change history
 - [x] Documents: upload photos and PDFs straight to S3; the server verifies each file's real contents
 - [ ] Image thumbnails with a Python Lambda triggered by S3 uploads
-- [ ] Notifications: email on status changes through Amazon SES
+- [x] Notifications: email on submission and every status change, through a transactional outbox
 - [ ] API docs (OpenAPI), live demo with demo logins, architecture diagram
 
 ## Claim workflow
@@ -91,6 +91,17 @@ Browser ──3. "done"──▶ API ──HEAD + read first bytes──▶ S3 �
 
 Files never pass through the API server, so it doesn't spend memory or bandwidth on them, the same pattern real S3 apps use.
 
+## Email notifications
+
+Customers get an email when their claim is received and whenever its status changes; a rejection email includes the adjuster's reason. Locally every email lands in Mailpit at http://localhost:8025.
+
+```
+POST /transitions ──▶ one transaction: update claim + add history event + insert notification row
+                                                                     │
+          background job, every 5 s: lock due rows (SKIP LOCKED) ──▶ send over SMTP ──▶ SENT
+                                                    on failure: retry after 1, 2, 4, 8 min, then FAILED
+```
+
 ## Design decisions
 
 - **Adjusters can't sign up.** Public sign-up always creates a customer, even if the request asks for another role, so nobody can grant themselves review powers. Adjuster accounts are created by the server (today, the demo seeder).
@@ -105,4 +116,5 @@ Files never pass through the API server, so it doesn't spend memory or bandwidth
 - **Uploads are verified, not trusted.** The upload link signs the declared type and size, so S3 refuses anything else. After upload, the server checks the stored size and the file's first bytes ("magic numbers"), so a program renamed to `invoice.pdf` is deleted and refused.
 - **File names never touch storage paths.** Objects are stored as `claims/{claimId}/{attachmentId}`; the user's file name is cleaned of folders and control characters and only used as the download name, so names like `../../secret.pdf` can't steer where anything is written.
 - **Free to develop.** Locally and in CI, S3 is the [moto](https://github.com/getmoto/moto) emulator in Docker: no AWS account or token needed. The same code talks to real S3 by leaving `S3_ENDPOINT` empty. (moto doesn't check signatures, so the tests assert what gets signed; real S3 enforces it.)
+- **Emails go through a transactional outbox.** The email is a row saved in the same transaction as the claim change, so it exists only if the change was committed, and a slow or broken mail server never fails or slows an adjuster's action. A background job sends due rows and retries failures with backoff. Rows are claimed with `FOR UPDATE SKIP LOCKED`, so several server instances never send the same email twice; a test runs two senders at once and checks 45 emails arrive exactly once (with the locking removed, 90 arrive).
 - **Flyway owns the schema.** Hibernate only validates entities against it, so every schema change is a reviewed SQL migration.

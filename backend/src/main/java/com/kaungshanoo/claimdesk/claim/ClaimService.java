@@ -32,6 +32,7 @@ public class ClaimService {
     private final ClaimEventRepository events;
     private final AttachmentRepository attachments;
     private final UserRepository users;
+    private final ClaimEmails emails;
     private final Clock clock;
 
     public ClaimService(
@@ -39,11 +40,13 @@ public class ClaimService {
             ClaimEventRepository events,
             AttachmentRepository attachments,
             UserRepository users,
+            ClaimEmails emails,
             Clock clock) {
         this.claims = claims;
         this.events = events;
         this.attachments = attachments;
         this.users = users;
+        this.emails = emails;
         this.clock = clock;
     }
 
@@ -59,6 +62,8 @@ public class ClaimService {
                 request.amountClaimed());
         claims.save(claim);
         events.save(claim.submittedBy(customer));
+        // Queued in this transaction: the email exists only if the claim does
+        emails.submitted(claim);
         // Reload with the customer so the response has their name and email
         return ClaimResponse.from(claims.findWithCustomerById(claim.getId()).orElseThrow());
     }
@@ -100,6 +105,7 @@ public class ClaimService {
         Claim claim = findVisible(user, id);
         ClaimEvent event = claim.moveTo(request.status(), users.getReferenceById(user.id()), request.note(), clock.instant());
         events.save(event);
+        emails.statusChanged(claim, event);
         // Flush now so a concurrent change surfaces as a conflict here, not after the response is built
         claims.saveAndFlush(claim);
         return detail(user, claim);

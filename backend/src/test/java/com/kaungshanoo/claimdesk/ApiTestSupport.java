@@ -17,7 +17,15 @@ import org.springframework.test.web.servlet.ResultActions;
  * Base for HTTP-level tests against a real PostgreSQL in Docker (Testcontainers). Every subclass shares one
  * Spring context and one database, so tests use unique emails instead of cleaning up.
  */
-@SpringBootTest(properties = {"app.demo.enabled=true", "app.demo.password=" + ApiTestSupport.DEMO_PASSWORD})
+@SpringBootTest(
+        properties = {
+            "app.demo.enabled=true",
+            "app.demo.password=" + ApiTestSupport.DEMO_PASSWORD,
+            // Emails go to GreenMail (in-memory SMTP); tests trigger sending themselves
+            "spring.mail.host=localhost",
+            "spring.mail.port=3025",
+            "app.notifications.scheduler-enabled=false"
+        })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public abstract class ApiTestSupport {

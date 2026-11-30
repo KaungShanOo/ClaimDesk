@@ -17,5 +17,12 @@ services:
     ports:
       - '5050:5000'
 
+  # Catches every email the app sends (free, local). Inbox: http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
 volumes:
   postgres-data:
