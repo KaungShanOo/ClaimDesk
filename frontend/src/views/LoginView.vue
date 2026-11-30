@@ -22,18 +22,26 @@
     </form>
 
     <div v-if="demoPassword" class="mt-8 rounded-lg border border-slate-200 bg-white p-4">
-      <p class="text-sm font-medium text-slate-700">Just looking around? Try a demo account:</p>
+      <p class="text-sm font-medium text-slate-700">
+        {{
+          status === 'ready'
+            ? 'Just looking around? Try a demo account:'
+            : 'Demo accounts are ready once the server wakes up…'
+        }}
+      </p>
       <div class="mt-3 flex gap-3">
         <button
           type="button"
-          class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:border-sky-500"
+          :disabled="status !== 'ready' || busy"
+          class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:border-sky-500 disabled:opacity-50"
           @click="submit('customer@demo.claimdesk.dev', demoPassword)"
         >
           Customer
         </button>
         <button
           type="button"
-          class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:border-sky-500"
+          :disabled="status !== 'ready' || busy"
+          class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:border-sky-500 disabled:opacity-50"
           @click="submit('adjuster@demo.claimdesk.dev', demoPassword)"
         >
           Adjuster
@@ -41,7 +49,7 @@
       </div>
     </div>
 
-    <p class="mt-6 text-sm text-slate-600">
+    <p v-if="!DEMO_MODE" class="mt-6 text-sm text-slate-600">
       No account yet?
       <RouterLink to="/register" class="font-medium text-sky-600 hover:underline"
         >Sign up</RouterLink
@@ -56,13 +64,15 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import TextField from '@/components/TextField.vue'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/api/http'
+import { useServer } from '@/composables/useServer'
+import { DEMO_MODE, DEMO_PASSWORD } from '@/config'
 
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 
-// Set only where the backend seeds demo accounts (DEMO_ENABLED=true)
-const demoPassword = import.meta.env.VITE_DEMO_PASSWORD as string | undefined
+const demoPassword = DEMO_PASSWORD
+const { status } = useServer()
 
 const email = ref('')
 const password = ref('')

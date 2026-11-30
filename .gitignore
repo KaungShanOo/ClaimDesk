@@ -7,3 +7,4 @@
 !.env.example
 # Non-secret frontend defaults (demo password shown on the login page)
 !frontend/.env.development
+!frontend/.env.production

@@ -21,6 +21,9 @@ import org.springframework.stereotype.Component;
 @ConditionalOnBooleanProperty("app.demo.enabled")
 public class DemoDataSeeder implements ApplicationRunner {
 
+    public static final String CUSTOMER_EMAIL = "customer@demo.claimdesk.dev";
+    public static final String ADJUSTER_EMAIL = "adjuster@demo.claimdesk.dev";
+
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
 
     private final UserRepository users;
@@ -41,8 +44,13 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        User customer = seed("customer@demo.claimdesk.dev", "Demo Customer", Role.CUSTOMER);
-        User adjuster = seed("adjuster@demo.claimdesk.dev", "Demo Adjuster", Role.ADJUSTER);
+        seed();
+    }
+
+    /** Creates the demo accounts and sample claims if they don't exist yet. Safe to run again. */
+    public void seed() {
+        User customer = seed(CUSTOMER_EMAIL, "Demo Customer", Role.CUSTOMER);
+        User adjuster = seed(ADJUSTER_EMAIL, "Demo Adjuster", Role.ADJUSTER);
         demoClaims.seedFor(customer, adjuster);
     }
 

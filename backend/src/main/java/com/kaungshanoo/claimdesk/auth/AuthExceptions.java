@@ -10,6 +10,12 @@ public final class AuthExceptions {
         }
     }
 
+    public static class SignupDisabledException extends RuntimeException {
+        public SignupDisabledException() {
+            super("Sign-up is turned off in this demo. Use one of the demo accounts instead.");
+        }
+    }
+
     /** Deliberately vague: the caller must not learn whether the email exists. */
     public static class InvalidCredentialsException extends RuntimeException {
         public InvalidCredentialsException() {

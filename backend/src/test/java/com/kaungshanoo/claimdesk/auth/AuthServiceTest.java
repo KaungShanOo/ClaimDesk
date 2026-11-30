@@ -12,6 +12,7 @@ import com.kaungshanoo.claimdesk.auth.AuthDtos.LoginRequest;
 import com.kaungshanoo.claimdesk.auth.AuthDtos.RegisterRequest;
 import com.kaungshanoo.claimdesk.auth.AuthExceptions.EmailAlreadyRegisteredException;
 import com.kaungshanoo.claimdesk.auth.AuthExceptions.InvalidCredentialsException;
+import com.kaungshanoo.claimdesk.auth.AuthExceptions.SignupDisabledException;
 import com.kaungshanoo.claimdesk.user.Role;
 import com.kaungshanoo.claimdesk.user.User;
 import com.kaungshanoo.claimdesk.user.UserRepository;
@@ -42,7 +43,7 @@ class AuthServiceTest {
     @BeforeEach
     void setUp() {
         when(passwordEncoder.encode(anyString())).thenReturn("hashed");
-        service = new AuthService(users, passwordEncoder, tokens);
+        service = new AuthService(users, passwordEncoder, tokens, true);
     }
 
     @Test
@@ -67,6 +68,15 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> service.register(new RegisterRequest("ana@example.com", "s3cret-pass", "Ana")))
                 .isInstanceOf(EmailAlreadyRegisteredException.class);
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void signUpCanBeTurnedOffForThePublicDemo() {
+        var demoService = new AuthService(users, passwordEncoder, tokens, false);
+
+        assertThatThrownBy(() -> demoService.register(new RegisterRequest("ana@example.com", "s3cret-pass", "Ana")))
+                .isInstanceOf(SignupDisabledException.class);
         verify(users, never()).save(any());
     }
 

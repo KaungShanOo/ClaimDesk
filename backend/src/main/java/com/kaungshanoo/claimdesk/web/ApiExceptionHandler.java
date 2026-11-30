@@ -4,6 +4,7 @@ import com.kaungshanoo.claimdesk.auth.AuthExceptions.EmailAlreadyRegisteredExcep
 import com.kaungshanoo.claimdesk.claim.AttachmentService;
 import com.kaungshanoo.claimdesk.claim.ClaimWorkflowException;
 import com.kaungshanoo.claimdesk.auth.AuthExceptions.InvalidCredentialsException;
+import com.kaungshanoo.claimdesk.auth.AuthExceptions.SignupDisabledException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -74,6 +75,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(EmailAlreadyRegisteredException.class)
     ProblemDetail emailTaken(EmailAlreadyRegisteredException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(SignupDisabledException.class)
+    ProblemDetail signupDisabled(SignupDisabledException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)

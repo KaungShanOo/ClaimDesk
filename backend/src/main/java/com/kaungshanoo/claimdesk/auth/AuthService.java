@@ -6,12 +6,14 @@ import com.kaungshanoo.claimdesk.auth.AuthDtos.RegisterRequest;
 import com.kaungshanoo.claimdesk.auth.AuthDtos.UserResponse;
 import com.kaungshanoo.claimdesk.auth.AuthExceptions.EmailAlreadyRegisteredException;
 import com.kaungshanoo.claimdesk.auth.AuthExceptions.InvalidCredentialsException;
+import com.kaungshanoo.claimdesk.auth.AuthExceptions.SignupDisabledException;
 import com.kaungshanoo.claimdesk.user.Role;
 import com.kaungshanoo.claimdesk.user.User;
 import com.kaungshanoo.claimdesk.user.UserRepository;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,17 +26,26 @@ public class AuthService {
     private final TokenService tokens;
     // Compared against when the email is unknown, so a login takes the same time whether or not the account exists
     private final String dummyHash;
+    private final boolean signupEnabled;
 
-    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens) {
+    public AuthService(
+            UserRepository users,
+            PasswordEncoder passwordEncoder,
+            TokenService tokens,
+            @Value("${app.demo.signup-enabled:true}") boolean signupEnabled) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
+        this.signupEnabled = signupEnabled;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     /** Public sign-up always creates a customer; adjusters are never self-registered. */
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        if (!signupEnabled) {
+            throw new SignupDisabledException();
+        }
         String email = normalize(request.email());
         if (users.existsByEmail(email)) {
             throw new EmailAlreadyRegisteredException();

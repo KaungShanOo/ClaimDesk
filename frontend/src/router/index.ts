@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import { useAuthStore } from '@/stores/auth'
+import { DEMO_MODE } from '@/config'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -28,6 +29,8 @@ const router = createRouter({
       name: 'register',
       component: () => import('../views/RegisterView.vue'),
       meta: { guestOnly: true },
+      // The public demo has no sign-up; visitors use the demo accounts
+      beforeEnter: () => (DEMO_MODE ? { name: 'login' } : true),
     },
     {
       path: '/dashboard',

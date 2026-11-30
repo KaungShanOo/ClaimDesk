@@ -70,7 +70,8 @@ cd frontend && npx vitest run      # component tests
 - [x] Documents: upload photos and PDFs straight to S3; the server verifies each file's real contents
 - [ ] Image thumbnails with a Python Lambda triggered by S3 uploads
 - [x] Notifications: email on submission and every status change, through a transactional outbox
-- [ ] API docs (OpenAPI), live demo with demo logins, architecture diagram
+- [ ] Live demo with demo logins (deployment ready: see [docs/DEPLOY.md](docs/DEPLOY.md))
+- [ ] API docs (OpenAPI), architecture diagram
 
 ## Claim workflow
 
@@ -117,4 +118,5 @@ POST /transitions ──▶ one transaction: update claim + add history event + 
 - **File names never touch storage paths.** Objects are stored as `claims/{claimId}/{attachmentId}`; the user's file name is cleaned of folders and control characters and only used as the download name, so names like `../../secret.pdf` can't steer where anything is written.
 - **Free to develop.** Locally and in CI, S3 is the [moto](https://github.com/getmoto/moto) emulator in Docker: no AWS account or token needed. The same code talks to real S3 by leaving `S3_ENDPOINT` empty. (moto doesn't check signatures, so the tests assert what gets signed; real S3 enforces it.)
 - **Emails go through a transactional outbox.** The email is a row saved in the same transaction as the claim change, so it exists only if the change was committed, and a slow or broken mail server never fails or slows an adjuster's action. A background job sends due rows and retries failures with backoff. Rows are claimed with `FOR UPDATE SKIP LOCKED`, so several server instances never send the same email twice; a test runs two senders at once and checks 45 emails arrive exactly once (with the locking removed, 90 arrive).
+- **Runs on free hosting.** The demo targets Render's free plan (512 MB, 0.1 CPU). The Docker image uses class data sharing, trained during the build, plus the quick JIT compiler, which cut Spring's context setup at 0.1 CPU from 132 s to 33 s. It runs in about 290 MB. The frontend explains the wake-up wait instead of looking broken. A nightly job resets the demo data.
 - **Flyway owns the schema.** Hibernate only validates entities against it, so every schema change is a reviewed SQL migration.
