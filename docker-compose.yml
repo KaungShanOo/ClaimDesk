@@ -1,0 +1,15 @@
+# Local services for development. Start with: docker compose up -d
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: claimdesk
+      POSTGRES_USER: claimdesk
+      POSTGRES_PASSWORD: claimdesk
+    ports:
+      - '5433:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  postgres-data:
