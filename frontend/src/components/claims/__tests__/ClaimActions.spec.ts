@@ -17,6 +17,7 @@ function claimWith(status: ClaimStatus, nextStatuses: ClaimStatus[]): ClaimDetai
     createdAt: '2026-11-29T10:00:00Z',
     updatedAt: '2026-11-29T10:00:00Z',
     history: [],
+    documents: [],
     nextStatuses,
   }
 }

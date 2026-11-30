@@ -1,5 +1,6 @@
 package com.kaungshanoo.claimdesk.claim;
 
+import com.kaungshanoo.claimdesk.claim.AttachmentDtos.AttachmentResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimDetailResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimEventResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimResponse;
@@ -29,12 +30,19 @@ public class ClaimService {
 
     private final ClaimRepository claims;
     private final ClaimEventRepository events;
+    private final AttachmentRepository attachments;
     private final UserRepository users;
     private final Clock clock;
 
-    public ClaimService(ClaimRepository claims, ClaimEventRepository events, UserRepository users, Clock clock) {
+    public ClaimService(
+            ClaimRepository claims,
+            ClaimEventRepository events,
+            AttachmentRepository attachments,
+            UserRepository users,
+            Clock clock) {
         this.claims = claims;
         this.events = events;
+        this.attachments = attachments;
         this.users = users;
         this.clock = clock;
     }
@@ -97,7 +105,8 @@ public class ClaimService {
         return detail(user, claim);
     }
 
-    private Claim findVisible(CurrentUser user, UUID id) {
+    /** The claim if this user may see it: customers only their own, adjusters any. Package-wide for attachments. */
+    Claim findVisible(CurrentUser user, UUID id) {
         return claims.findWithCustomerById(id)
                 .filter(claim -> user.role() == Role.ADJUSTER || claim.getCustomer().getId().equals(user.id()))
                 .orElseThrow(() -> new NotFoundException("Claim not found"));
@@ -107,8 +116,12 @@ public class ClaimService {
         var history = events.findByClaimIdOrderByCreatedAtAsc(claim.getId()).stream()
                 .map(ClaimEventResponse::from)
                 .toList();
+        var documents = attachments.findByClaimIdAndStatusOrderByCreatedAtAsc(claim.getId(), AttachmentStatus.AVAILABLE)
+                .stream()
+                .map(AttachmentResponse::from)
+                .toList();
         var next = user.role() == Role.ADJUSTER ? claim.getStatus().next() : Set.<ClaimStatus>of();
-        return new ClaimDetailResponse(ClaimResponse.from(claim), history, next);
+        return new ClaimDetailResponse(ClaimResponse.from(claim), history, documents, next);
     }
 
     String nextReference() {

@@ -50,6 +50,14 @@
         @updated="claim = $event"
       />
 
+      <ClaimDocuments
+        class="mt-8"
+        :claim-id="claim.id"
+        :documents="claim.documents"
+        :can-upload="canUpload"
+        @uploaded="claim.documents.push($event)"
+      />
+
       <section class="mt-8">
         <h2 class="font-semibold">History</h2>
         <ClaimHistory class="mt-4" :history="claim.history" />
@@ -59,9 +67,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import ClaimActions from '@/components/claims/ClaimActions.vue'
+import ClaimDocuments from '@/components/claims/ClaimDocuments.vue'
 import ClaimHistory from '@/components/claims/ClaimHistory.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import { CLAIM_TYPES, getClaim, type ClaimDetail } from '@/api/claims'
@@ -74,6 +83,11 @@ const props = defineProps<{ id: string }>()
 const auth = useAuthStore()
 const claim = ref<ClaimDetail | null>(null)
 const error = ref('')
+
+// Customers add documents to their own claims until a decision is made
+const canUpload = computed(
+  () => !auth.isAdjuster && !!claim.value && !['APPROVED', 'REJECTED'].includes(claim.value.status),
+)
 
 watch(
   () => props.id,

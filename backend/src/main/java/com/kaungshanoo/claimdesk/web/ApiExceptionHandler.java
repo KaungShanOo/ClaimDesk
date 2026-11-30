@@ -1,6 +1,7 @@
 package com.kaungshanoo.claimdesk.web;
 
 import com.kaungshanoo.claimdesk.auth.AuthExceptions.EmailAlreadyRegisteredException;
+import com.kaungshanoo.claimdesk.claim.AttachmentService;
 import com.kaungshanoo.claimdesk.claim.ClaimWorkflowException;
 import com.kaungshanoo.claimdesk.auth.AuthExceptions.InvalidCredentialsException;
 import java.util.LinkedHashMap;
@@ -33,6 +34,12 @@ public class ApiExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Some fields are invalid");
         problem.setProperty("errors", Map.of(ex.getField(), ex.getMessage()));
         return problem;
+    }
+
+    /** A file that failed verification after upload; it has been deleted. */
+    @ExceptionHandler(AttachmentService.InvalidUploadException.class)
+    ProblemDetail invalidUpload(AttachmentService.InvalidUploadException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
     }
 
     @ExceptionHandler(ClaimWorkflowException.class)

@@ -1,4 +1,4 @@
-import { api } from './http'
+import { api, ApiError } from './http'
 
 export type ClaimType = 'AUTO' | 'PROPERTY' | 'TRAVEL' | 'HEALTH'
 export type ClaimStatus = 'SUBMITTED' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED'
@@ -39,9 +39,19 @@ export interface ClaimEvent {
   at: string
 }
 
+export interface Attachment {
+  id: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  uploadedBy: string
+  uploadedAt: string
+}
+
 /** A claim with its history and the statuses the viewer may move it to (empty for customers). */
 export interface ClaimDetail extends Claim {
   history: ClaimEvent[]
+  documents: Attachment[]
   nextStatuses: ClaimStatus[]
 }
 
@@ -103,3 +113,47 @@ export const createClaim = (token: string | null, claim: NewClaim) =>
       description: claim.description,
     },
   })
+
+export const ALLOWED_FILE_TYPES: Record<string, string> = {
+  'application/pdf': 'PDF',
+  'image/png': 'PNG',
+  'image/jpeg': 'JPEG',
+}
+export const MAX_FILE_BYTES = 10 * 1024 * 1024
+
+interface UploadTicket {
+  attachmentId: string
+  url: string
+  headers: Record<string, string>
+}
+
+/**
+ * Uploads one file: asks the API for a signed link, PUTs the file straight to storage, then asks the API
+ * to verify it. Throws ApiError with the server's message if any step is refused.
+ */
+export async function uploadDocument(
+  token: string | null,
+  claimId: string,
+  file: File,
+): Promise<Attachment> {
+  const base = `/claims/${encodeURIComponent(claimId)}/attachments`
+  const ticket = await api<UploadTicket>(base, {
+    method: 'POST',
+    token,
+    body: { fileName: file.name, contentType: file.type, sizeBytes: file.size },
+  })
+  let res: Response
+  try {
+    res = await fetch(ticket.url, { method: 'PUT', headers: ticket.headers, body: file })
+  } catch {
+    throw new ApiError(0, "The upload didn't go through. Check your connection and try again.")
+  }
+  if (!res.ok) throw new ApiError(res.status, 'Storage refused the upload. Please try again.')
+  return api<Attachment>(`${base}/${ticket.attachmentId}/complete`, { method: 'POST', token })
+}
+
+export const getDownloadLink = (token: string | null, claimId: string, attachmentId: string) =>
+  api<{ url: string }>(
+    `/claims/${encodeURIComponent(claimId)}/attachments/${encodeURIComponent(attachmentId)}/download`,
+    { token },
+  )

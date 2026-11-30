@@ -86,7 +86,10 @@ public final class ClaimDtos {
      * (always empty for customers), so the UI doesn't duplicate the workflow rules.
      */
     public record ClaimDetailResponse(
-            @JsonUnwrapped ClaimResponse claim, List<ClaimEventResponse> history, Set<ClaimStatus> nextStatuses) {}
+            @JsonUnwrapped ClaimResponse claim,
+            List<ClaimEventResponse> history,
+            List<AttachmentDtos.AttachmentResponse> documents,
+            Set<ClaimStatus> nextStatuses) {}
 
     /** A page of results in a stable shape, rather than serializing Spring's Page directly. */
     public record PageResponse<T>(List<T> items, int page, int size, long totalItems, int totalPages) {

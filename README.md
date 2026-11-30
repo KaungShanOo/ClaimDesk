@@ -10,7 +10,7 @@ An insurance claims app: customers submit claims with photos and documents, and 
 | --- | --- |
 | Backend | Java 17, Spring Boot 4, Spring Security (JWT), Spring Data JPA, Flyway, PostgreSQL |
 | Frontend | Vue 3, TypeScript, Vue Router, Pinia, Tailwind CSS, Vite |
-| Cloud (planned) | AWS S3, Lambda (Python), DynamoDB, SES |
+| Cloud | AWS S3 (AWS SDK v2; moto emulator locally). Planned: Lambda (Python), SES |
 | Quality | JUnit 5, Testcontainers, Vitest, ESLint, GitHub Actions |
 
 ## Run locally
@@ -18,7 +18,7 @@ An insurance claims app: customers submit claims with photos and documents, and 
 Requires Java 17, Node.js 22 and Docker.
 
 ```bash
-docker compose up -d                  # PostgreSQL on localhost:5433
+docker compose up -d                  # PostgreSQL on localhost:5433, S3 emulator (moto) on localhost:5050
 
 cd backend && DEMO_ENABLED=true ./mvnw spring-boot:run  # API on http://localhost:8080
 
@@ -45,6 +45,9 @@ The home page shows a green "API is up" dot when the frontend can reach the back
 | `GET` | `/api/claims` | Signed in | Customers: their own claims. Adjusters: all claims, filtered by `status`, `type` and `search` (reference, customer name or email). Paged with `page` and `size` (max 50) |
 | `GET` | `/api/claims/{id}` | Owner or adjuster | One claim, with its full history and the statuses the viewer may move it to |
 | `POST` | `/api/claims/{id}/transitions` | Adjusters | Move a claim along the workflow (`{"status": "APPROVED", "note": "..."}`); a note is required to reject |
+| `POST` | `/api/claims/{id}/attachments` | Claim owner | Get a signed upload link for one PDF, PNG or JPEG (max 10 MB) |
+| `POST` | `/api/claims/{id}/attachments/{attachmentId}/complete` | Claim owner | After uploading: verify the file and add it to the claim |
+| `GET` | `/api/claims/{id}/attachments/{attachmentId}/download` | Owner or adjuster | A download link that expires in 5 minutes |
 | `GET` | `/api/ping` | Public | Liveness check |
 
 Errors use the standard problem format (RFC 9457), with per-field messages for validation errors.
@@ -62,7 +65,8 @@ cd frontend && npx vitest run      # component tests
 - [x] Accounts: sign-up and login with JWT; customer and adjuster roles
 - [x] Claims: customers submit and track claims; adjusters list, filter and review them
 - [x] Claim workflow: Submitted → In review → Approved / Rejected, with a full change history
-- [ ] Documents: upload photos and PDFs straight to S3; a Python Lambda checks each file
+- [x] Documents: upload photos and PDFs straight to S3; the server verifies each file's real contents
+- [ ] Image thumbnails with a Python Lambda triggered by S3 uploads
 - [ ] Notifications: email on status changes through Amazon SES
 - [ ] API docs (OpenAPI), live demo with demo logins, architecture diagram
 
@@ -75,6 +79,16 @@ SUBMITTED ──start review──▶ IN_REVIEW ──approve──▶ APPROVED
 
 Only adjusters move claims, and approved or rejected claims are final. Every change is stored as an event (who, when, from, to and an optional note), and customers see the whole history, including the reason for a rejection.
 
+## Document uploads
+
+```
+Browser ──1. ask for upload link──▶ API ──signs a 10-minute PUT URL──▶ Browser
+Browser ──2. PUT the file──────────────────────────────────────────▶ S3
+Browser ──3. "done"──▶ API ──HEAD + read first bytes──▶ S3 ──▶ available, or deleted
+```
+
+Files never pass through the API server, so it doesn't spend memory or bandwidth on them, the same pattern real S3 apps use.
+
 ## Design decisions
 
 - **Adjusters can't sign up.** Public sign-up always creates a customer, even if the request asks for another role, so nobody can grant themselves review powers. Adjuster accounts are created by the server (today, the demo seeder).
@@ -86,4 +100,7 @@ Only adjusters move claims, and approved or rejected claims are final. Every cha
 - **The workflow lives in the domain model.** `ClaimStatus` defines which moves are allowed and `Claim.moveTo` enforces them, so no code path can skip review or reopen a decision. The API returns the allowed next statuses, and the UI only offers those, so the rules exist in one place.
 - **Two adjusters can't overwrite each other.** A claim that's already decided rejects a second decision with a 409, and optimistic locking (`@Version`) catches two changes made at the same moment. A test proves the lock by saving a stale copy of a claim.
 - **An append-only history.** Status changes are recorded as `claim_events` rows that are never updated, which gives an audit trail of who decided what and why.
+- **Uploads are verified, not trusted.** The upload link signs the declared type and size, so S3 refuses anything else. After upload, the server checks the stored size and the file's first bytes ("magic numbers"), so a program renamed to `invoice.pdf` is deleted and refused.
+- **File names never touch storage paths.** Objects are stored as `claims/{claimId}/{attachmentId}`; the user's file name is cleaned of folders and control characters and only used as the download name, so names like `../../secret.pdf` can't steer where anything is written.
+- **Free to develop.** Locally and in CI, S3 is the [moto](https://github.com/getmoto/moto) emulator in Docker: no AWS account or token needed. The same code talks to real S3 by leaving `S3_ENDPOINT` empty. (moto doesn't check signatures, so the tests assert what gets signed; real S3 enforces it.)
 - **Flyway owns the schema.** Hibernate only validates entities against it, so every schema change is a reviewed SQL migration.
