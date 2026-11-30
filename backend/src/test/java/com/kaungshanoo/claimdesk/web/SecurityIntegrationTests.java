@@ -4,22 +4,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.kaungshanoo.claimdesk.TestcontainersConfiguration;
+import com.kaungshanoo.claimdesk.ApiTestSupport;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.web.servlet.MockMvc;
 
-/** Runs against a real PostgreSQL in Docker (Testcontainers), so Docker must be running. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
-class SecurityIntegrationTests {
-
-    @Autowired
-    MockMvc mvc;
+class SecurityIntegrationTests extends ApiTestSupport {
 
     @Test
     void pingIsPublic() throws Exception {

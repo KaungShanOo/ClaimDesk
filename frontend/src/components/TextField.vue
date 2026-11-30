@@ -5,6 +5,9 @@
       v-model="model"
       :type="type"
       :autocomplete="autocomplete"
+      :min="min"
+      :max="max"
+      :step="step"
       :aria-invalid="!!error"
       required
       class="mt-1 block w-full rounded-lg border px-3 py-2 shadow-sm outline-none focus:ring-2 focus:ring-sky-500"
@@ -22,5 +25,8 @@ defineProps<{
   type?: string
   autocomplete?: string
   error?: string
+  min?: string
+  max?: string
+  step?: string
 }>()
 </script>

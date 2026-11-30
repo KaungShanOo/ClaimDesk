@@ -27,7 +27,7 @@ cd frontend && npm install && npm run dev   # App on http://localhost:5173 (prox
 
 The home page shows a green "API is up" dot when the frontend can reach the backend.
 
-`DEMO_ENABLED=true` creates two demo accounts (password `demo-password`, or set `DEMO_PASSWORD`), and the login page shows one-click buttons for them:
+`DEMO_ENABLED=true` creates two demo accounts and five sample claims in different states (password `demo-password`, or set `DEMO_PASSWORD`), and the login page shows one-click buttons for them:
 
 | Account | Role |
 | --- | --- |
@@ -41,6 +41,9 @@ The home page shows a green "API is up" dot when the frontend can reach the back
 | `POST` | `/api/auth/register` | Public | Create a customer account; returns a token |
 | `POST` | `/api/auth/login` | Public | Log in; returns a token |
 | `GET` | `/api/auth/me` | Signed in | The current user |
+| `POST` | `/api/claims` | Customers | Submit a claim; starts as `SUBMITTED` |
+| `GET` | `/api/claims` | Signed in | Customers: their own claims. Adjusters: all claims, filtered by `status`, `type` and `search` (reference, customer name or email). Paged with `page` and `size` (max 50) |
+| `GET` | `/api/claims/{id}` | Owner or adjuster | One claim |
 | `GET` | `/api/ping` | Public | Liveness check |
 
 Errors use the standard problem format (RFC 9457), with per-field messages for validation errors.
@@ -56,7 +59,7 @@ cd frontend && npx vitest run      # component tests
 
 - [x] Project setup: Spring Boot API, Vue app, PostgreSQL, CI
 - [x] Accounts: sign-up and login with JWT; customer and adjuster roles
-- [ ] Claims: customers submit and track claims; adjusters list, filter and review them
+- [x] Claims: customers submit and track claims; adjusters list, filter and review them
 - [ ] Claim workflow: Submitted → In review → Approved / Rejected, with a full change history
 - [ ] Documents: upload photos and PDFs straight to S3; a Python Lambda checks each file
 - [ ] Notifications: email on status changes through Amazon SES
@@ -67,4 +70,7 @@ cd frontend && npx vitest run      # component tests
 - **Adjusters can't sign up.** Public sign-up always creates a customer, even if the request asks for another role, so nobody can grant themselves review powers. Adjuster accounts are created by the server (today, the demo seeder).
 - **Login errors are deliberately vague.** Wrong password and unknown email return the same message, and an unknown email still runs a password check, so the response doesn't reveal which emails have accounts.
 - **Stateless JWT auth.** The API signs short-lived (1 hour) HS256 tokens and keeps no sessions. The frontend keeps the token in `localStorage`, which is simple but readable by any script on the page; an `HttpOnly` cookie would be safer against XSS and is a planned improvement.
+- **Other customers' claims return 404, not 403.** A customer asking for someone else's claim gets the same answer as for a claim that doesn't exist, so claim IDs can't be probed.
+- **One query per page of claims.** The claim list loads each claim's customer in the same query (`@EntityGraph`) instead of one extra query per row, and the database has indexes for the two list views: a customer's claims, and the adjuster queue by status.
+- **Readable claim numbers.** Claims have a UUID for the API and a separate `CLM-000042` reference from a database sequence for people to quote.
 - **Flyway owns the schema.** Hibernate only validates entities against it, so every schema change is a reviewed SQL migration.

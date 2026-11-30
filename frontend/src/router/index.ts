@@ -8,6 +8,8 @@ declare module 'vue-router' {
     requiresAuth?: boolean
     /** Only for signed-out users (login, sign-up); signed-in users go to the dashboard */
     guestOnly?: boolean
+    /** Only for users with this role; others go to the dashboard */
+    role?: 'CUSTOMER' | 'ADJUSTER'
   }
 }
 
@@ -33,6 +35,19 @@ const router = createRouter({
       component: () => import('../views/DashboardView.vue'),
       meta: { requiresAuth: true },
     },
+    {
+      path: '/claims/new',
+      name: 'new-claim',
+      component: () => import('../views/NewClaimView.vue'),
+      meta: { requiresAuth: true, role: 'CUSTOMER' },
+    },
+    {
+      path: '/claims/:id',
+      name: 'claim',
+      component: () => import('../views/ClaimDetailView.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
   ],
 })
 
@@ -43,6 +58,9 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (to.meta.guestOnly && auth.isLoggedIn) {
+    return { name: 'dashboard' }
+  }
+  if (to.meta.role && auth.user?.role !== to.meta.role) {
     return { name: 'dashboard' }
   }
 })

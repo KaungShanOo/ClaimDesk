@@ -1,5 +1,6 @@
 package com.kaungshanoo.claimdesk.demo;
 
+import com.kaungshanoo.claimdesk.claim.DemoClaims;
 import com.kaungshanoo.claimdesk.user.Role;
 import com.kaungshanoo.claimdesk.user.User;
 import com.kaungshanoo.claimdesk.user.UserRepository;
@@ -24,25 +25,31 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final DemoClaims demoClaims;
     private final String password;
 
     public DemoDataSeeder(
-            UserRepository users, PasswordEncoder passwordEncoder, @Value("${app.demo.password}") String password) {
+            UserRepository users,
+            PasswordEncoder passwordEncoder,
+            DemoClaims demoClaims,
+            @Value("${app.demo.password}") String password) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
+        this.demoClaims = demoClaims;
         this.password = password;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        seed("customer@demo.claimdesk.dev", "Demo Customer", Role.CUSTOMER);
+        User customer = seed("customer@demo.claimdesk.dev", "Demo Customer", Role.CUSTOMER);
         seed("adjuster@demo.claimdesk.dev", "Demo Adjuster", Role.ADJUSTER);
+        demoClaims.seedFor(customer);
     }
 
-    private void seed(String email, String name, Role role) {
-        if (!users.existsByEmail(email)) {
-            users.save(new User(email, passwordEncoder.encode(password), name, role));
-            log.info("Created demo {} account {}", role, email);
-        }
+    private User seed(String email, String name, Role role) {
+        return users.findByEmail(email).orElseGet(() -> {
+            log.info("Creating demo {} account {}", role, email);
+            return users.save(new User(email, passwordEncoder.encode(password), name, role));
+        });
     }
 }

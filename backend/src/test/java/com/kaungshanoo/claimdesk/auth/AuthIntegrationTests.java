@@ -3,48 +3,14 @@ package com.kaungshanoo.claimdesk.auth;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.emptyString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
-import com.kaungshanoo.claimdesk.TestcontainersConfiguration;
-import java.util.UUID;
+import com.kaungshanoo.claimdesk.ApiTestSupport;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
 
-/** Full HTTP flow against a real PostgreSQL in Docker (Testcontainers). */
-@SpringBootTest(properties = {"app.demo.enabled=true", "app.demo.password=demo-test-password"})
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
-class AuthIntegrationTests {
-
-    @Autowired
-    MockMvc mvc;
-
-    static String uniqueEmail() {
-        return "user-" + UUID.randomUUID() + "@example.com";
-    }
-
-    ResultActions register(String email, String password, String extraJson) throws Exception {
-        String body = """
-                {"email": "%s", "password": "%s", "fullName": "Test User"%s}
-                """.formatted(email, password, extraJson);
-        return mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body));
-    }
-
-    ResultActions login(String email, String password) throws Exception {
-        String body = """
-                {"email": "%s", "password": "%s"}
-                """.formatted(email, password);
-        return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body));
-    }
+class AuthIntegrationTests extends ApiTestSupport {
 
     @Test
     void signUpReturnsATokenThatWorksForMe() throws Exception {
@@ -109,7 +75,7 @@ class AuthIntegrationTests {
 
     @Test
     void demoAdjusterCanLogIn() throws Exception {
-        login("adjuster@demo.claimdesk.dev", "demo-test-password")
+        login(DEMO_ADJUSTER, DEMO_PASSWORD)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.role").value("ADJUSTER"));
     }
