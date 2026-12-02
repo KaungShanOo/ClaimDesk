@@ -6,7 +6,6 @@
           >Claim<span class="text-sky-600 dark:text-sky-400">Desk</span></RouterLink
         >
         <nav class="flex items-center gap-4 text-sm font-medium">
-          <!-- A static page served from public/docs, outside the Vue app -->
           <button
             type="button"
             data-test="theme-toggle"
@@ -45,7 +44,11 @@
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
             </svg>
           </button>
+          <!-- A static page served from public/docs, outside the Vue app. Linked only on the public demo, for
+               people looking at the project; customers and adjusters of a real deployment have no use for it.
+               The page stays reachable at its URL, and the API checks every request whatever the docs say. -->
           <a
+            v-if="DEMO_MODE"
             href="/docs/index.html"
             class="text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400"
             >API docs</a
