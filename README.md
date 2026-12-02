@@ -4,7 +4,9 @@
 
 An insurance claims app: customers submit claims with photos and documents, and adjusters review them and move each claim through to a decision.
 
-> Work in progress. See the [roadmap](#roadmap).
+**Live demo: https://claimdesk-kso.vercel.app** (one-click Customer and Adjuster logins) · [API docs](https://claimdesk-kso.vercel.app/docs/index.html)
+
+> The demo runs on free hosting that sleeps when idle, so the first visit can take a minute or two to wake the server. Demo data resets every night.
 
 ## Architecture
 
@@ -106,7 +108,7 @@ cd backend && ./mvnw test -Dtest=OpenApiSpecTests -Dopenapi.write=true
 - [x] Documents: upload photos and PDFs straight to S3; the server verifies each file's real contents
 - [ ] Image thumbnails with a Python Lambda triggered by S3 uploads
 - [x] Notifications: email on submission and every status change, through a transactional outbox
-- [ ] Live demo with demo logins (deployment ready: see [docs/DEPLOY.md](docs/DEPLOY.md))
+- [x] Live demo with demo logins on free hosting (Vercel, Render, Neon, Cloudflare R2; see [docs/DEPLOY.md](docs/DEPLOY.md))
 - [x] API docs (OpenAPI), architecture diagram
 
 ## Claim workflow
