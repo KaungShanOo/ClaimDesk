@@ -26,6 +26,8 @@ export interface Claim {
   description: string
   amountClaimed: number
   customer: { id: string; fullName: string; email: string }
+  /** The adjuster reviewing the claim, or who decided it; null until review starts */
+  reviewer: { id: string; fullName: string } | null
   createdAt: string
   updatedAt: string
 }
@@ -55,12 +57,15 @@ export interface Attachment {
 
 /**
  * A claim with its history and what the viewer may do with it: the statuses they may move it to (empty for
- * customers), and whether they may edit or delete it and remove its documents (its customer, before review starts).
+ * customers, and for adjusters other than the reviewer once review starts), whether they may take the review over
+ * from another adjuster, and whether they may edit or delete it and remove its documents (its customer, before
+ * review starts).
  */
 export interface ClaimDetail extends Claim {
   history: ClaimEvent[]
   documents: Attachment[]
   nextStatuses: ClaimStatus[]
+  canTakeOver: boolean
   editable: boolean
 }
 
@@ -76,6 +81,8 @@ export interface ClaimFilters {
   status?: ClaimStatus
   type?: ClaimType
   search?: string
+  /** Adjusters: only claims they're reviewing or have decided */
+  mine?: boolean
   page?: number
 }
 
@@ -92,6 +99,7 @@ export function claimQuery(filters: ClaimFilters, size = 20): string {
   if (filters.status) params.set('status', filters.status)
   if (filters.type) params.set('type', filters.type)
   if (filters.search?.trim()) params.set('search', filters.search.trim())
+  if (filters.mine) params.set('mine', 'true')
   if (filters.page) params.set('page', String(filters.page))
   params.set('size', String(size))
   return params.toString()
@@ -118,6 +126,10 @@ export const moveClaim = (id: string, status: ClaimStatus, note: string) =>
     method: 'POST',
     body: { status, note: note.trim() || null },
   })
+
+/** Makes the signed-in adjuster the reviewer of a claim another adjuster is reviewing. */
+export const takeOverClaim = (id: string) =>
+  api<ClaimDetail>(`/claims/${encodeURIComponent(id)}/take-over`, { method: 'POST' })
 
 // Send exactly what was typed; the server validates and explains any problem
 const claimBody = (claim: NewClaim) => ({

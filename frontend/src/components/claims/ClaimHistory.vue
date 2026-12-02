@@ -41,5 +41,7 @@ const verbs: Record<ClaimStatus, string> = {
   REJECTED: 'Claim rejected',
 }
 
-const describe = (event: ClaimEvent) => verbs[event.toStatus]
+// Taking over a review keeps the status; only adjusters see these entries
+const describe = (event: ClaimEvent) =>
+  event.fromStatus === event.toStatus ? 'Review taken over' : verbs[event.toStatus]
 </script>

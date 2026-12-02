@@ -53,6 +53,23 @@
       </div>
     </form>
 
+    <div v-else-if="claim.canTakeOver" class="mt-3">
+      <p class="text-sm text-slate-600" data-test="reviewed-by">
+        {{ claim.reviewer?.fullName ?? 'Another adjuster' }} is reviewing this claim. To approve or
+        reject it yourself, for example while they're away, take the review over. It's recorded in
+        the claim's history.
+      </p>
+      <button
+        type="button"
+        data-test="take-over"
+        :disabled="busy"
+        class="mt-4 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+        @click="takeOver"
+      >
+        Take over review
+      </button>
+    </div>
+
     <p v-if="error" class="mt-4 text-sm text-red-600" role="alert" data-test="action-error">
       {{ error }}
     </p>
@@ -61,7 +78,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { moveClaim, type ClaimDetail, type ClaimStatus } from '@/api/claims'
+import { moveClaim, takeOverClaim, type ClaimDetail, type ClaimStatus } from '@/api/claims'
 import { ApiError } from '@/api/http'
 
 const props = defineProps<{ claim: ClaimDetail }>()
@@ -98,6 +115,18 @@ async function send(status: ClaimStatus) {
     } else {
       error.value = 'Something went wrong. Please try again.'
     }
+  } finally {
+    busy.value = false
+  }
+}
+
+async function takeOver() {
+  error.value = ''
+  busy.value = true
+  try {
+    emit('updated', await takeOverClaim(props.claim.id))
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : 'Something went wrong. Please try again.'
   } finally {
     busy.value = false
   }

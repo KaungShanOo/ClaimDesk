@@ -13,12 +13,12 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface ClaimRepository extends JpaRepository<Claim, UUID>, JpaSpecificationExecutor<Claim> {
 
-    /** Loads each claim's customer in the same query, so a page of claims is one query, not 1 + N. */
+    /** Loads each claim's customer and reviewer in the same query, so a page of claims is one query, not 1 + N. */
     @Override
-    @EntityGraph(attributePaths = "customer")
+    @EntityGraph(attributePaths = {"customer", "reviewer"})
     Page<Claim> findAll(Specification<Claim> spec, Pageable pageable);
 
-    @EntityGraph(attributePaths = "customer")
+    @EntityGraph(attributePaths = {"customer", "reviewer"})
     Optional<Claim> findWithCustomerById(UUID id);
 
     boolean existsByCustomerId(UUID customerId);

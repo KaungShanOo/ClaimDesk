@@ -41,6 +41,16 @@
           </option>
         </select>
       </label>
+      <label class="flex items-center gap-2 py-2 text-sm font-medium text-slate-700">
+        <input
+          type="checkbox"
+          data-test="mine"
+          :checked="filters.mine"
+          class="h-4 w-4 rounded border-slate-300"
+          @change="apply({ mine: ($event.target as HTMLInputElement).checked, page: 0 })"
+        />
+        Only claims I review
+      </label>
       <label class="min-w-64 flex-1 text-sm">
         <span class="block font-medium text-slate-700">Search</span>
         <input
@@ -68,7 +78,7 @@
       No claims match these filters.
     </div>
     <template v-else>
-      <ClaimTable class="mt-6" :claims="page.items" show-customer />
+      <ClaimTable class="mt-6" :claims="page.items" show-customer show-reviewer />
       <div class="mt-4 flex items-center justify-between text-sm text-slate-600">
         <span>{{ page.totalItems }} {{ page.totalItems === 1 ? 'claim' : 'claims' }}</span>
         <div v-if="page.totalPages > 1" class="flex items-center gap-3">
@@ -122,6 +132,7 @@ const filters = computed<ClaimFilters>(() => ({
   status: text(route.query.status) as ClaimStatus | undefined,
   type: text(route.query.type) as ClaimType | undefined,
   search: text(route.query.search),
+  mine: route.query.mine === 'true',
   page: Number(route.query.page) || 0,
 }))
 
@@ -168,6 +179,7 @@ function apply(changes: Partial<ClaimFilters>) {
   if (next.status) query.status = next.status
   if (next.type) query.type = next.type
   if (next.search?.trim()) query.search = next.search.trim()
+  if (next.mine) query.mine = 'true'
   if (next.page) query.page = String(next.page)
   // Same filters means the URL won't change and the watch below won't fire, so load directly:
   // pressing Search again must always fetch the latest claims

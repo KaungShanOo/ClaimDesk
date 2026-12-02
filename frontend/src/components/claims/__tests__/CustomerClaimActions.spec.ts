@@ -14,11 +14,13 @@ const claim: ClaimDetail = {
   description: 'A burst pipe flooded the kitchen floor overnight.',
   amountClaimed: 3200,
   customer: { id: 'u1', fullName: 'Ana Lee', email: 'ana@example.com' },
+  reviewer: null,
   createdAt: '2026-11-29T10:00:00Z',
   updatedAt: '2026-11-29T10:00:00Z',
   history: [],
   documents: [],
   nextStatuses: [],
+  canTakeOver: false,
   editable: true,
 }
 

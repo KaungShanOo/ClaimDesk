@@ -2,6 +2,7 @@ package com.kaungshanoo.claimdesk.claim;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.kaungshanoo.claimdesk.user.Role;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -34,6 +35,8 @@ public final class ClaimDtos {
 
     public record CustomerSummary(UUID id, String fullName, String email) {}
 
+    public record ReviewerSummary(UUID id, String fullName) {}
+
     public record ClaimResponse(
             UUID id,
             String reference,
@@ -43,11 +46,14 @@ public final class ClaimDtos {
             String description,
             BigDecimal amountClaimed,
             CustomerSummary customer,
+            @Schema(description = "The adjuster reviewing the claim, or who decided it; null until review starts")
+                    ReviewerSummary reviewer,
             Instant createdAt,
             Instant updatedAt) {
 
         static ClaimResponse from(Claim claim) {
             var c = claim.getCustomer();
+            var r = claim.getReviewer();
             return new ClaimResponse(
                     claim.getId(),
                     claim.getReference(),
@@ -57,6 +63,7 @@ public final class ClaimDtos {
                     claim.getDescription(),
                     claim.getAmountClaimed(),
                     new CustomerSummary(c.getId(), c.getFullName(), c.getEmail()),
+                    r == null ? null : new ReviewerSummary(r.getId(), r.getFullName()),
                     claim.getCreatedAt(),
                     claim.getUpdatedAt());
         }
@@ -84,15 +91,17 @@ public final class ClaimDtos {
 
     /**
      * One claim with its full history, plus what the viewer may do with it, so the UI doesn't duplicate the
-     * workflow rules: {@code nextStatuses} the statuses they may move it to (always empty for customers), and
-     * {@code editable} whether they may edit or delete it and remove its documents (only its customer, before
-     * review starts).
+     * workflow rules: {@code nextStatuses} the statuses they may move it to (always empty for customers, and for
+     * adjusters other than the reviewer once review starts), {@code canTakeOver} whether they may take the review
+     * over from another adjuster, and {@code editable} whether they may edit or delete it and remove its documents
+     * (only its customer, before review starts).
      */
     public record ClaimDetailResponse(
             @JsonUnwrapped ClaimResponse claim,
             List<ClaimEventResponse> history,
             List<AttachmentDtos.AttachmentResponse> documents,
             Set<ClaimStatus> nextStatuses,
+            boolean canTakeOver,
             boolean editable) {}
 
     /**

@@ -24,7 +24,7 @@
   "paths" : {
     "/api/auth/login" : {
       "post" : {
-        "description" : "Returns a token that lasts one hour, for the `Authorization: Bearer` header, and sets it as an HttpOnly cookie for browsers. Demo accounts: `customer@demo.claimdesk.dev` and `adjuster@demo.claimdesk.dev`, password `demo-password`.",
+        "description" : "Returns a token that lasts one hour, for the `Authorization: Bearer` header, and sets it as an HttpOnly cookie for browsers. Demo accounts: `customer@demo.claimdesk.dev`, `adjuster@demo.claimdesk.dev` and `adjuster2@demo.claimdesk.dev`, password `demo-password`.",
         "operationId" : "login",
         "requestBody" : {
           "content" : {
@@ -204,6 +204,15 @@
           "required" : false,
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "description" : "Adjusters: only claims they're reviewing or have decided",
+          "in" : "query",
+          "name" : "mine",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
           }
         }, {
           "description" : "Zero-based page number",
@@ -725,7 +734,7 @@
         "tags" : [ "Claims" ]
       },
       "get" : {
-        "description" : "`nextStatuses` lists the statuses the viewer may move the claim to; it's always empty for customers.",
+        "description" : "`nextStatuses` lists the statuses the viewer may move the claim to; it's always empty for customers, and for adjusters other than the reviewer once review starts. `canTakeOver` says whether the viewer may take the review over.",
         "operationId" : "get",
         "parameters" : [ {
           "in" : "path",
@@ -859,9 +868,78 @@
         "tags" : [ "Claims" ]
       }
     },
+    "/api/claims/{id}/take-over" : {
+      "post" : {
+        "description" : "Adjusters only. Makes the caller the reviewer of a claim in review, for example while its reviewer is away. Recorded in the claim's history; the customer isn't notified.",
+        "operationId" : "takeOver",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimDetailResponse"
+                }
+              }
+            },
+            "description" : "The updated claim"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing or expired token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not an adjuster"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No such claim"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The claim isn't in review, the caller already reviews it, or someone changed it at the same moment"
+          }
+        },
+        "summary" : "Take over a review",
+        "tags" : [ "Claims" ]
+      }
+    },
     "/api/claims/{id}/transitions" : {
       "post" : {
-        "description" : "Adjusters only. `SUBMITTED` → `IN_REVIEW` → `APPROVED` or `REJECTED`; a note is required to reject, and decided claims are final.",
+        "description" : "Adjusters only. `SUBMITTED` → `IN_REVIEW` → `APPROVED` or `REJECTED`; a note is required to reject, and decided claims are final. Starting the review makes the caller its reviewer, and only the reviewer may approve or reject it.",
         "operationId" : "transition",
         "parameters" : [ {
           "in" : "path",
@@ -941,7 +1019,7 @@
                 }
               }
             },
-            "description" : "The move isn't allowed from the current status, or someone changed the claim at the same moment"
+            "description" : "The move isn't allowed from the current status, another adjuster is reviewing the claim, or someone changed it at the same moment"
           }
         },
         "summary" : "Move a claim along the workflow",
@@ -1037,6 +1115,9 @@
           "amountClaimed" : {
             "type" : "number"
           },
+          "canTakeOver" : {
+            "type" : "boolean"
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -1080,6 +1161,10 @@
           },
           "reference" : {
             "type" : "string"
+          },
+          "reviewer" : {
+            "$ref" : "#/components/schemas/ReviewerSummary",
+            "description" : "The adjuster reviewing the claim, or who decided it; null until review starts"
           },
           "status" : {
             "type" : "string",
@@ -1148,6 +1233,10 @@
           },
           "reference" : {
             "type" : "string"
+          },
+          "reviewer" : {
+            "$ref" : "#/components/schemas/ReviewerSummary",
+            "description" : "The adjuster reviewing the claim, or who decided it; null until review starts"
           },
           "status" : {
             "type" : "string",
@@ -1333,6 +1422,18 @@
           }
         },
         "required" : [ "email", "fullName", "password" ]
+      },
+      "ReviewerSummary" : {
+        "type" : "object",
+        "properties" : {
+          "fullName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
       },
       "TransitionRequest" : {
         "type" : "object",

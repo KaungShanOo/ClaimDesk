@@ -66,9 +66,12 @@ public class ClaimController {
             @Parameter(description = "Matches the reference, customer name or customer email")
                     @RequestParam(required = false)
                     String search,
+            @Parameter(description = "Adjusters: only claims they're reviewing or have decided")
+                    @RequestParam(defaultValue = "false")
+                    boolean mine,
             @Parameter(description = "Zero-based page number") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size, at most 50") @RequestParam(defaultValue = "20") int size) {
-        return claims.list(CurrentUser.from(jwt), status, type, search, page, size);
+        return claims.list(CurrentUser.from(jwt), status, type, search, mine, page, size);
     }
 
     @Operation(
@@ -86,7 +89,8 @@ public class ClaimController {
     @Operation(
             summary = "One claim with its history and documents",
             description = "`nextStatuses` lists the statuses the viewer may move the claim to; it's always empty "
-                    + "for customers.")
+                    + "for customers, and for adjusters other than the reviewer once review starts. `canTakeOver` "
+                    + "says whether the viewer may take the review over.")
     @ApiResponse(responseCode = "200", description = "The claim")
     @ApiResponse(responseCode = "404", description = "No such claim, or it belongs to another customer")
     @GetMapping("/{id}")
@@ -132,19 +136,37 @@ public class ClaimController {
     @Operation(
             summary = "Move a claim along the workflow",
             description = "Adjusters only. `SUBMITTED` → `IN_REVIEW` → `APPROVED` or `REJECTED`; a note is "
-                    + "required to reject, and decided claims are final.")
+                    + "required to reject, and decided claims are final. Starting the review makes the caller its "
+                    + "reviewer, and only the reviewer may approve or reject it.")
     @ApiResponse(responseCode = "200", description = "The updated claim")
     @ApiResponse(responseCode = "400", description = "Invalid fields, or a rejection without a note")
     @ApiResponse(responseCode = "403", description = "Not an adjuster")
     @ApiResponse(responseCode = "404", description = "No such claim")
     @ApiResponse(
             responseCode = "409",
-            description = "The move isn't allowed from the current status, or someone changed the claim at the "
-                    + "same moment")
+            description = "The move isn't allowed from the current status, another adjuster is reviewing the "
+                    + "claim, or someone changed it at the same moment")
     @PostMapping("/{id}/transitions")
     @PreAuthorize("hasRole('ADJUSTER')")
     ClaimDetailResponse transition(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody TransitionRequest request) {
         return claims.transition(CurrentUser.from(jwt), id, request);
+    }
+
+    @Operation(
+            summary = "Take over a review",
+            description = "Adjusters only. Makes the caller the reviewer of a claim in review, for example while "
+                    + "its reviewer is away. Recorded in the claim's history; the customer isn't notified.")
+    @ApiResponse(responseCode = "200", description = "The updated claim")
+    @ApiResponse(responseCode = "403", description = "Not an adjuster")
+    @ApiResponse(responseCode = "404", description = "No such claim")
+    @ApiResponse(
+            responseCode = "409",
+            description = "The claim isn't in review, the caller already reviews it, or someone changed it at the "
+                    + "same moment")
+    @PostMapping("/{id}/take-over")
+    @PreAuthorize("hasRole('ADJUSTER')")
+    ClaimDetailResponse takeOver(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return claims.takeOver(CurrentUser.from(jwt), id);
     }
 }

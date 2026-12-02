@@ -11,6 +11,7 @@
           <th class="px-4 py-3">Incident</th>
           <th class="px-4 py-3 text-right">Amount</th>
           <th class="px-4 py-3">Status</th>
+          <th v-if="showReviewer" class="px-4 py-3">Reviewer</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-100">
@@ -25,6 +26,10 @@
           <td class="px-4 py-3 whitespace-nowrap">{{ formatDate(claim.incidentDate) }}</td>
           <td class="px-4 py-3 text-right tabular-nums">{{ formatMoney(claim.amountClaimed) }}</td>
           <td class="px-4 py-3"><ClaimStatusBadge :status="claim.status" /></td>
+          <td v-if="showReviewer" class="px-4 py-3" data-test="reviewer">
+            <template v-if="claim.reviewer">{{ reviewerName(claim.reviewer) }}</template>
+            <span v-else class="text-slate-400">—</span>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -35,7 +40,12 @@
 import { RouterLink } from 'vue-router'
 import { CLAIM_TYPES, type Claim } from '@/api/claims'
 import { formatDate, formatMoney } from '@/utils/format'
+import { useAuthStore } from '@/stores/auth'
 import ClaimStatusBadge from './ClaimStatusBadge.vue'
 
-defineProps<{ claims: Claim[]; showCustomer?: boolean }>()
+defineProps<{ claims: Claim[]; showCustomer?: boolean; showReviewer?: boolean }>()
+
+const auth = useAuthStore()
+const reviewerName = (reviewer: NonNullable<Claim['reviewer']>) =>
+  reviewer.id === auth.user?.id ? 'You' : reviewer.fullName
 </script>

@@ -79,12 +79,13 @@ cd frontend && npm install && npm run dev   # App on http://localhost:5173 (prox
 
 The home page shows a green "API is up" dot when the frontend can reach the backend.
 
-`DEMO_ENABLED=true` creates two demo accounts and five sample claims in different states (password `demo-password`, or set `DEMO_PASSWORD`), and the login page shows one-click buttons for them:
+`DEMO_ENABLED=true` creates three demo accounts and five sample claims in different states (password `demo-password`, or set `DEMO_PASSWORD`), and the login page shows one-click buttons for them:
 
 | Account | Role |
 | --- | --- |
 | `customer@demo.claimdesk.dev` | Customer: submits and tracks claims |
 | `adjuster@demo.claimdesk.dev` | Adjuster: reviews claims |
+| `adjuster2@demo.claimdesk.dev` | A second adjuster: one sample claim is in their review, so the first adjuster can take it over |
 
 ## API
 

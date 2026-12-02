@@ -51,6 +51,11 @@ public class Claim {
     @Column(nullable = false, length = 20)
     private ClaimStatus status;
 
+    /** The adjuster reviewing the claim, from when review starts; once decided, the one who decided it. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reviewer_id")
+    private User reviewer;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -114,6 +119,11 @@ public class Claim {
         return status;
     }
 
+    /** Null until review starts. */
+    public User getReviewer() {
+        return reviewer;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -129,12 +139,17 @@ public class Claim {
 
     /**
      * Moves the claim along the workflow and returns the history entry to save with it.
-     * Rejecting needs a reason, which the customer will see.
+     * Starting the review makes the actor its reviewer, and only the reviewer may then approve or reject it, so two
+     * adjusters never work on the same claim. Rejecting needs a reason, which the customer will see.
      */
     ClaimEvent moveTo(ClaimStatus target, User actor, String note, Instant at) {
         if (!status.canMoveTo(target)) {
             throw new ClaimWorkflowException(
                     "A claim that is %s can't be moved to %s".formatted(label(status), label(target)));
+        }
+        if (status == ClaimStatus.IN_REVIEW && reviewer != null && !isReviewer(actor)) {
+            throw new ClaimWorkflowException(
+                    "%s is reviewing this claim. Take it over to decide it yourself.".formatted(reviewer.getFullName()));
         }
         String trimmed = note == null || note.isBlank() ? null : note.trim();
         if (target == ClaimStatus.REJECTED && trimmed == null) {
@@ -142,9 +157,45 @@ public class Claim {
             throw new IllegalArgumentException("A rejection needs a reason");
         }
         ClaimEvent event = new ClaimEvent(this, status, target, trimmed, actor, at);
+        if (target == ClaimStatus.IN_REVIEW) {
+            this.reviewer = actor;
+        }
         this.status = target;
         this.updatedAt = at;
         return event;
+    }
+
+    /**
+     * Another adjuster takes over the review, for example while the reviewer is away. Returns the history entry
+     * to save with it: in review to in review, naming whom it was taken from.
+     */
+    ClaimEvent takeOver(User actor, Instant at) {
+        if (status != ClaimStatus.IN_REVIEW) {
+            throw new ClaimWorkflowException(
+                    "Only a claim in review can be taken over, and this claim is %s".formatted(label(status)));
+        }
+        if (reviewer != null && isReviewer(actor)) {
+            throw new ClaimWorkflowException("You're already reviewing this claim");
+        }
+        String note = reviewer == null ? null : "Took over the review from " + reviewer.getFullName();
+        ClaimEvent event = new ClaimEvent(this, status, status, note, actor, at);
+        this.reviewer = actor;
+        this.updatedAt = at;
+        return event;
+    }
+
+    boolean isReviewedBy(UUID userId) {
+        return reviewer != null && userId != null && userId.equals(reviewer.getId());
+    }
+
+    // The same object, or the same saved user: an actor loaded by id may be a different object than the reviewer
+    private boolean isReviewer(User user) {
+        return reviewer == user || isReviewedBy(user.getId());
+    }
+
+    /** Anyone may start a review; once it has started, only the reviewer may move the claim on. */
+    boolean mayBeMovedBy(UUID userId) {
+        return status != ClaimStatus.IN_REVIEW || reviewer == null || isReviewedBy(userId);
     }
 
     /** The customer corrects their claim. Only before review starts; see {@link ClaimStatus#customerCanChange}. */

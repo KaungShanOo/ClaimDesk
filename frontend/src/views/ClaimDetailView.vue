@@ -34,6 +34,13 @@
           <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Customer</dt>
           <dd class="mt-1">{{ claim.customer.fullName }} · {{ claim.customer.email }}</dd>
         </div>
+        <div v-if="auth.isAdjuster && claim.reviewer">
+          <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Reviewer</dt>
+          <dd class="mt-1" data-test="reviewer">
+            {{ claim.reviewer.fullName
+            }}<span v-if="claim.reviewer.id === auth.user?.id" class="text-slate-500"> (you)</span>
+          </dd>
+        </div>
         <div class="sm:col-span-2">
           <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">
             What happened
@@ -43,8 +50,8 @@
       </dl>
 
       <ClaimActions
-        v-if="claim.nextStatuses.length > 0"
-        :key="claim.status"
+        v-if="claim.nextStatuses.length > 0 || claim.canTakeOver"
+        :key="`${claim.status}-${claim.reviewer?.id}`"
         class="mt-6"
         :claim="claim"
         @updated="claim = $event"

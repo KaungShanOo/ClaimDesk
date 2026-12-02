@@ -82,13 +82,14 @@ public class ClaimService {
     /** Customers only ever see their own claims; adjusters see all, and can search by customer. */
     @Transactional(readOnly = true)
     public PageResponse<ClaimResponse> list(
-            CurrentUser user, ClaimStatus status, ClaimType type, String search, int page, int size) {
+            CurrentUser user, ClaimStatus status, ClaimType type, String search, boolean mine, int page, int size) {
+        boolean adjuster = user.role() == Role.ADJUSTER;
         var filters = new ArrayList<Specification<Claim>>();
         filters.add(ClaimSpecifications.hasStatus(status));
         filters.add(ClaimSpecifications.hasType(type));
-        filters.add(user.role() == Role.ADJUSTER
-                ? ClaimSpecifications.matches(search)
-                : ClaimSpecifications.ownedBy(user.id()));
+        filters.add(adjuster ? ClaimSpecifications.matches(search) : ClaimSpecifications.ownedBy(user.id()));
+        // An adjuster's own work: claims they're reviewing or have decided
+        filters.add(adjuster && mine ? ClaimSpecifications.reviewedBy(user.id()) : null);
         filters.removeIf(Objects::isNull);
         var spec = Specification.allOf(filters);
         var pageable = PageRequest.of(
@@ -133,6 +134,19 @@ public class ClaimService {
         return detail(user, claim);
     }
 
+    /**
+     * An adjuster takes over a claim another adjuster is reviewing (adjusters only), for example while they're
+     * away. Recorded in the history; the customer isn't told, since nothing changes for them. Two adjusters taking
+     * it over at the same moment fail the version check, so only one of them gets it.
+     */
+    @Transactional
+    public ClaimDetailResponse takeOver(CurrentUser user, UUID id) {
+        Claim claim = findVisible(user, id);
+        events.save(claim.takeOver(users.getReferenceById(user.id()), clock.instant()));
+        claims.saveAndFlush(claim);
+        return detail(user, claim);
+    }
+
     /** The customer corrects their claim before review starts. */
     @Transactional
     public ClaimDetailResponse update(CurrentUser user, UUID id, CreateClaimRequest request) {
@@ -173,18 +187,22 @@ public class ClaimService {
     }
 
     private ClaimDetailResponse detail(CurrentUser user, Claim claim) {
+        boolean adjuster = user.role() == Role.ADJUSTER;
         var history = events.findByClaimIdOrderByCreatedAtAsc(claim.getId()).stream()
+                // Who reviews the claim is internal: customers see one review, not hand-overs between adjusters
+                .filter(event -> adjuster || !event.isTakeOver())
                 .map(ClaimEventResponse::from)
                 .toList();
         var documents = attachments.findByClaimIdAndStatusOrderByCreatedAtAsc(claim.getId(), AttachmentStatus.AVAILABLE)
                 .stream()
                 .map(thumbnails::describe)
                 .toList();
-        boolean adjuster = user.role() == Role.ADJUSTER;
-        var next = adjuster ? claim.getStatus().next() : Set.<ClaimStatus>of();
+        var next = adjuster && claim.mayBeMovedBy(user.id()) ? claim.getStatus().next() : Set.<ClaimStatus>of();
+        boolean canTakeOver =
+                adjuster && claim.getStatus() == ClaimStatus.IN_REVIEW && !claim.isReviewedBy(user.id());
         // Customers only ever load their own claims, so "not an adjuster" means "this claim's customer"
         boolean editable = !adjuster && claim.getStatus().customerCanChange();
-        return new ClaimDetailResponse(ClaimResponse.from(claim), history, documents, next, editable);
+        return new ClaimDetailResponse(ClaimResponse.from(claim), history, documents, next, canTakeOver, editable);
     }
 
     String nextReference() {

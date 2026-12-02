@@ -29,7 +29,7 @@
             : 'Demo accounts are ready once the server wakes up…'
         }}
       </p>
-      <div class="mt-3 flex gap-3">
+      <div class="mt-3 grid grid-cols-3 gap-3">
         <button
           type="button"
           :disabled="status !== 'ready' || busy"
@@ -45,6 +45,14 @@
           @click="submit('adjuster@demo.claimdesk.dev', demoPassword)"
         >
           Adjuster
+        </button>
+        <button
+          type="button"
+          :disabled="status !== 'ready' || busy"
+          class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:border-sky-500 disabled:opacity-50"
+          @click="submit('adjuster2@demo.claimdesk.dev', demoPassword)"
+        >
+          Adjuster 2
         </button>
       </div>
     </div>

@@ -71,6 +71,11 @@ public class ClaimEvent {
         return toStatus;
     }
 
+    /** An adjuster taking over a review from another: the status stays the same. Internal, so customers don't see it. */
+    public boolean isTakeOver() {
+        return fromStatus == toStatus;
+    }
+
     public String getNote() {
         return note;
     }

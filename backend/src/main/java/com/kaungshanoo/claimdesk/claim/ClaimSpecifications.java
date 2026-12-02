@@ -13,6 +13,10 @@ final class ClaimSpecifications {
         return (root, query, cb) -> cb.equal(root.get("customer").get("id"), customerId);
     }
 
+    static Specification<Claim> reviewedBy(UUID adjusterId) {
+        return adjusterId == null ? null : (root, query, cb) -> cb.equal(root.get("reviewer").get("id"), adjusterId);
+    }
+
     static Specification<Claim> hasStatus(ClaimStatus status) {
         return status == null ? null : (root, query, cb) -> cb.equal(root.get("status"), status);
     }

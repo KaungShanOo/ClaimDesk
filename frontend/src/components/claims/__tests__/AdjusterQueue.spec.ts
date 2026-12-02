@@ -118,4 +118,19 @@ describe('AdjusterQueue refreshing', () => {
     expect(server.listCalls()).toBe(2)
     expect(server.summaryCalls()).toBe(2)
   })
+
+  it('lists only the claims the adjuster reviews when "Only claims I review" is ticked', async () => {
+    stubServer()
+    const wrapper = await mountQueue()
+    const fetch = vi.mocked(globalThis.fetch)
+
+    await wrapper.get('[data-test="mine"]').setValue(true)
+    await flushPromises()
+
+    const lists = fetch.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => !url.includes('/summary'))
+    expect(lists[lists.length - 1]).toContain('mine=true')
+    expect((wrapper.get('[data-test="mine"]').element as HTMLInputElement).checked).toBe(true)
+  })
 })
