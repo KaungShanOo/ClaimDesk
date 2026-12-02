@@ -5,7 +5,7 @@
       <select
         v-model="form.type"
         data-test="type"
-        class="mt-1 block w-full rounded-lg border px-3 py-2"
+        class="mt-1 block w-full rounded-lg border bg-white py-2 pr-10 pl-3"
         :class="fieldErrors.type ? 'border-red-400' : 'border-slate-300'"
       >
         <option value="" disabled>Choose a type</option>
