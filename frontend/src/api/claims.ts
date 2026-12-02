@@ -1,4 +1,4 @@
-import { api, ApiError } from './http'
+import { api, ApiError, download } from './http'
 
 export type ClaimType = 'AUTO' | 'PROPERTY' | 'TRAVEL' | 'HEALTH'
 export type ClaimStatus = 'SUBMITTED' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED'
@@ -142,6 +142,25 @@ export function claimQuery(filters: ClaimFilters, size = 20): string {
 
 export const listClaims = (filters: ClaimFilters = {}, size = 20) =>
   api<Page<Claim>>(`/claims?${claimQuery(filters, size)}`)
+
+/**
+ * The most claims one CSV export holds. Must match ClaimService.MAX_EXPORT_ROWS on the backend, which enforces it;
+ * here it only decides when to warn that an export is cut off.
+ */
+export const MAX_EXPORT_ROWS = 5000
+
+/** The claims these filters show as CSV, in the same order and across every page (adjusters only). */
+export function claimExportPath(filters: ClaimFilters): string {
+  const params = new URLSearchParams(claimQuery(filters))
+  params.delete('page')
+  params.delete('size')
+  const query = params.toString()
+  return query ? `/claims/export?${query}` : '/claims/export'
+}
+
+/** Downloads the claims these filters show as a CSV file; throws ApiError if the server refuses. */
+export const exportClaims = (filters: ClaimFilters) =>
+  download(claimExportPath(filters), 'claims.csv')
 
 /** The adjuster queue at a glance (adjusters only). */
 export interface QueueSummary {

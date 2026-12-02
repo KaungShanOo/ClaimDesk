@@ -154,3 +154,112 @@ describe('AdjusterQueue refreshing', () => {
     expect(listUrls()[0]).not.toContain('sort=')
   })
 })
+
+describe('AdjusterQueue export', () => {
+  const claim = {
+    id: 'c1',
+    reference: 'CLM-000001',
+    type: 'AUTO',
+    status: 'REJECTED',
+    incidentDate: '2026-11-28',
+    description: 'Rear-ended at a red light on the way to work.',
+    amountClaimed: 1450,
+    customer: { id: 'u1', fullName: 'Ana', email: 'ana@example.com' },
+    reviewer: null,
+    createdAt: '2026-11-29T08:30:00Z',
+    updatedAt: '2026-11-29T08:30:00Z',
+  }
+
+  /** The list holds `totalItems` claims; the export answers with `exportResponse`. */
+  function stubServer(totalItems: number, exportResponse: Partial<Response> = {}) {
+    const page = {
+      items: totalItems ? [claim] : [],
+      page: 0,
+      size: 20,
+      totalItems,
+      totalPages: Math.ceil(totalItems / 20),
+    }
+    const fetch = vi.fn<(url: string) => Promise<unknown>>((url) =>
+      Promise.resolve(
+        url.includes('/export')
+          ? {
+              ok: true,
+              status: 200,
+              headers: new Headers({
+                'Content-Disposition': 'attachment; filename="claims-2026-12-02.csv"',
+              }),
+              blob: () => Promise.resolve(new Blob(['csv'])),
+              ...exportResponse,
+            }
+          : {
+              ok: true,
+              status: 200,
+              json: () => Promise.resolve(url.includes('/summary') ? summary : page),
+            },
+      ),
+    )
+    vi.stubGlobal('fetch', fetch)
+    return fetch
+  }
+
+  let saved: string[]
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    saved = []
+    URL.createObjectURL = vi.fn<() => string>(() => 'blob:claims')
+    URL.revokeObjectURL = vi.fn<() => void>()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download)
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('downloads the applied filters and sort, without the page, under the server’s file name', async () => {
+    const fetch = stubServer(45)
+    const wrapper = await mountQueue('/?status=REJECTED&sort=AMOUNT&direction=ASC&page=2')
+
+    await wrapper.get('[data-test="export"]').trigger('click')
+    await flushPromises()
+
+    expect(fetch.mock.calls.map(([url]) => url)).toContain(
+      '/api/claims/export?status=REJECTED&sort=AMOUNT&direction=ASC',
+    )
+    expect(saved).toEqual(['claims-2026-12-02.csv'])
+    expect(wrapper.find('[data-test="export-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="export-limit"]').exists()).toBe(false)
+  })
+
+  it('shows why an export was refused instead of saving the error as the file', async () => {
+    stubServer(45, {
+      ok: false,
+      status: 401,
+      json: () => Promise.resolve({ detail: 'Please log in again.' }),
+    })
+    const wrapper = await mountQueue()
+
+    await wrapper.get('[data-test="export"]').trigger('click')
+    await flushPromises()
+
+    expect(saved).toEqual([])
+    expect(wrapper.get('[data-test="export-error"]').text()).toBe('Please log in again.')
+  })
+
+  it('says when only the first 5,000 claims will be exported', async () => {
+    stubServer(5001)
+    const wrapper = await mountQueue()
+
+    expect(wrapper.get('[data-test="export-limit"]').text()).toBe('Exports the first 5,000')
+  })
+
+  it('offers no export when nothing matches', async () => {
+    stubServer(0)
+    const wrapper = await mountQueue()
+
+    expect(wrapper.find('[data-test="export"]').exists()).toBe(false)
+  })
+})

@@ -349,6 +349,110 @@
         "tags" : [ "Claims" ]
       }
     },
+    "/api/claims/export" : {
+      "get" : {
+        "description" : "Adjusters only. The claims the list returns for the same filters and sort, every page up to the first 5000, with each decision's time and note. Opens in Excel, Google Sheets and Numbers; text that would start a spreadsheet formula is prefixed with `'`.",
+        "operationId" : "export",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SUBMITTED", "IN_REVIEW", "APPROVED", "REJECTED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "AUTO", "PROPERTY", "TRAVEL", "HEALTH" ]
+          }
+        }, {
+          "description" : "Matches the reference, customer name or customer email",
+          "in" : "query",
+          "name" : "search",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Only claims the caller is reviewing or has decided",
+          "in" : "query",
+          "name" : "mine",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "description" : "The column to sort by; ties are broken newest first",
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "SUBMITTED",
+            "enum" : [ "SUBMITTED", "REFERENCE", "CUSTOMER", "TYPE", "INCIDENT_DATE", "AMOUNT", "STATUS", "REVIEWER" ]
+          }
+        }, {
+          "description" : "`ASC` or `DESC`",
+          "in" : "query",
+          "name" : "direction",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "DESC",
+            "enum" : [ "ASC", "DESC" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "A CSV file"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unknown status, type or sort"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing or expired token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not an adjuster"
+          }
+        },
+        "summary" : "Download claims as CSV",
+        "tags" : [ "Claims" ]
+      }
+    },
     "/api/claims/summary" : {
       "get" : {
         "description" : "Adjusters only. How many claims are new (`SUBMITTED`) and in review, and how many new ones have waited longer than `waitingAlertDays` days for an adjuster.",

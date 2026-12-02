@@ -41,13 +41,44 @@ export async function api<T>(
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.")
   }
 
-  if (!res.ok) {
-    const problem: Problem = await res.json().catch(() => ({}))
-    throw new ApiError(
-      res.status,
-      problem.detail ?? 'Something went wrong. Please try again.',
-      problem.errors,
-    )
-  }
+  if (!res.ok) throw await errorFrom(res)
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
+}
+
+async function errorFrom(res: Response): Promise<ApiError> {
+  const problem: Problem = await res.json().catch(() => ({}))
+  return new ApiError(
+    res.status,
+    problem.detail ?? 'Something went wrong. Please try again.',
+    problem.errors,
+  )
+}
+
+/**
+ * Downloads a file from the API and saves it under the name the server gives. Fetched rather than linked, so a
+ * refusal (an expired login, the rate limit) throws a readable ApiError instead of being saved as the file.
+ */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`/api${path}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Check your connection and try again.")
+  }
+  if (!res.ok) throw await errorFrom(res)
+
+  const url = URL.createObjectURL(await res.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName(res.headers.get('Content-Disposition')) ?? fallbackName
+  document.body.append(link)
+  link.click()
+  link.remove()
+  // After the click has started the download
+  setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
+/** The file name in a Content-Disposition header such as `attachment; filename="claims-2026-12-02.csv"`. */
+export function fileName(contentDisposition: string | null): string | undefined {
+  return contentDisposition?.match(/filename="?([^";]+)"?/)?.[1]
 }
