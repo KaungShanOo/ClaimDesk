@@ -84,7 +84,7 @@ Interactive docs (Swagger UI, with "Try it out") are at `/docs/index.html` in th
 | `GET` | `/api/claims/{id}/attachments/{attachmentId}/download` | Owner or adjuster | A download link that expires in 5 minutes |
 | `GET` | `/api/ping` | Public | Liveness check |
 
-Errors from the API use the standard problem format (RFC 9457), with per-field messages for validation errors. A missing or expired token gets a bare `401` and a wrong role a `403` from Spring Security.
+Every error uses the standard problem format (RFC 9457), with per-field messages for validation errors. That includes the `401` and `403` that Spring Security sends before a request reaches a controller, so clients handle one error format.
 
 ## Tests
 

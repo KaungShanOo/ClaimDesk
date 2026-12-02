@@ -22,4 +22,11 @@ public final class AuthExceptions {
             super("Invalid email or password");
         }
     }
+
+    /** A valid token for an account that no longer exists (e.g. after the nightly demo reset). */
+    public static class AccountGoneException extends RuntimeException {
+        public AccountGoneException() {
+            super("Your session has expired or isn't valid. Log in again.");
+        }
+    }
 }

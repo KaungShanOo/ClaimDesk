@@ -1,5 +1,6 @@
 package com.kaungshanoo.claimdesk.web;
 
+import com.kaungshanoo.claimdesk.auth.AuthExceptions.AccountGoneException;
 import com.kaungshanoo.claimdesk.auth.AuthExceptions.EmailAlreadyRegisteredException;
 import com.kaungshanoo.claimdesk.claim.AttachmentService;
 import com.kaungshanoo.claimdesk.claim.ClaimWorkflowException;
@@ -82,7 +83,12 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
-    @ExceptionHandler(InvalidCredentialsException.class)
+    @ExceptionHandler(AccountGoneException.class)
+    ProblemDetail accountGone(AccountGoneException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
+
+        @ExceptionHandler(InvalidCredentialsException.class)
     ProblemDetail invalidCredentials(InvalidCredentialsException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
     }
