@@ -28,6 +28,8 @@
 	</scm>
 	<properties>
 		<java.version>17</java.version>
+		<springdoc.version>3.2.1</springdoc.version>
+		<swagger-annotations.version>3.0.0</swagger-annotations.version>
 	</properties>
 	<dependencyManagement>
 		<dependencies>
@@ -51,6 +53,12 @@
 		<dependency>
 			<groupId>software.amazon.awssdk</groupId>
 			<artifactId>s3</artifactId>
+		</dependency>
+		<!-- Annotations only, for the generated API docs; nothing reads them at runtime -->
+		<dependency>
+			<groupId>io.swagger.core.v3</groupId>
+			<artifactId>swagger-annotations</artifactId>
+			<version>${swagger-annotations.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -126,6 +134,13 @@
 			<scope>test</scope>
 		</dependency>
 		<!-- In-memory SMTP server for email tests -->
+		<!-- Generates the OpenAPI spec in a test (OpenApiSpecTests), so the deployed server doesn't carry it -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+			<version>${springdoc.version}</version>
+			<scope>test</scope>
+		</dependency>
 		<dependency>
 			<groupId>com.icegreen</groupId>
 			<artifactId>greenmail-junit5</artifactId>

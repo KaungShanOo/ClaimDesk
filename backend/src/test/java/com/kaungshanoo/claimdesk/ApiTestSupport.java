@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.kaungshanoo.claimdesk.docs.OpenApiConfig;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,10 +25,15 @@ import org.springframework.test.web.servlet.ResultActions;
             // Emails go to GreenMail (in-memory SMTP); tests trigger sending themselves
             "spring.mail.host=localhost",
             "spring.mail.port=3025",
-            "app.notifications.scheduler-enabled=false"
+            "app.notifications.scheduler-enabled=false",
+            // API docs (OpenApiSpecTests): stable key order so the committed spec diffs cleanly, and only the
+            // error responses each endpoint declares instead of every exception handler on every endpoint
+            "springdoc.writer-with-order-by-keys=true",
+            "springdoc.override-with-generic-response=false",
+            "springdoc.default-produces-media-type=application/json"
         })
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, OpenApiConfig.class})
 public abstract class ApiTestSupport {
 
     protected static final String DEMO_PASSWORD = "demo-test-password";

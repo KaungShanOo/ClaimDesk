@@ -6,6 +6,8 @@
           >Claim<span class="text-sky-600">Desk</span></RouterLink
         >
         <nav class="flex items-center gap-4 text-sm font-medium">
+          <!-- A static page served from public/docs, outside the Vue app -->
+          <a href="/docs/index.html" class="text-slate-600 hover:text-sky-600">API docs</a>
           <template v-if="auth.isLoggedIn">
             <RouterLink to="/dashboard" class="hover:text-sky-600">Dashboard</RouterLink>
             <span v-if="auth.user" class="text-slate-500">{{ auth.user.fullName }}</span>
