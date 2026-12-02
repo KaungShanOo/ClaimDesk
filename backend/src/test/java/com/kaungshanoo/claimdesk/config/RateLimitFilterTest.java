@@ -2,6 +2,7 @@ package com.kaungshanoo.claimdesk.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,9 @@ class RateLimitFilterTest {
 
     final RateLimiterTest.TestClock clock = new RateLimiterTest.TestClock();
     final RateLimitFilter filter = new RateLimitFilter(
-            new RateLimiter(2, clock), new SecurityProblemResponses(JsonMapper.builder().build()));
+            new RateLimiter(2, clock),
+            new RateLimiter(1, clock),
+            new SecurityProblemResponses(JsonMapper.builder().build()));
 
     @AfterEach
     void signOut() {
@@ -34,8 +37,13 @@ class RateLimitFilterTest {
     }
 
     MockHttpServletResponse call() throws Exception {
+        return call("/api/claims");
+    }
+
+    MockHttpServletResponse call(String path) throws Exception {
         var response = new MockHttpServletResponse();
-        filter.doFilter(new MockHttpServletRequest("GET", "/api/claims"), response, new MockFilterChain());
+        var request = new MockHttpServletRequest("GET", path);
+        filter.doFilter(request, response, new MockFilterChain());
         return response;
     }
 
@@ -57,6 +65,50 @@ class RateLimitFilterTest {
     void leavesRequestsWithoutATokenAlone() throws Exception {
         for (int i = 0; i < 5; i++) {
             assertThat(call().getStatus()).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void exportsHaveASmallerLimitOfTheirOwn() throws Exception {
+        signInAs("user-1");
+
+        assertThat(call("/api/claims/export").getStatus()).isEqualTo(200);
+
+        var limited = call("/api/claims/export");
+        assertThat(limited.getStatus()).isEqualTo(429);
+        assertThat(limited.getHeader("Retry-After")).isEqualTo("60");
+    }
+
+    @Test
+    void aUsedUpExportLimitDoesntBlockOtherRequests() throws Exception {
+        signInAs("user-1");
+        call("/api/claims/export");
+        assertThat(call("/api/claims/export").getStatus()).isEqualTo(429);
+
+        clock.advance(Duration.ofSeconds(30));
+        assertThat(call().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void eachUserHasTheirOwnExportLimit() throws Exception {
+        signInAs("user-1");
+        call("/api/claims/export");
+
+        signInAs("user-2");
+        assertThat(call("/api/claims/export").getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void anExportLimitOfZeroTurnsItOff() throws Exception {
+        var unlimitedExports = new RateLimitFilter(
+                new RateLimiter(100, clock), null, new SecurityProblemResponses(JsonMapper.builder().build()));
+        signInAs("user-1");
+
+        for (int i = 0; i < 5; i++) {
+            var response = new MockHttpServletResponse();
+            unlimitedExports.doFilter(
+                    new MockHttpServletRequest("GET", "/api/claims/export"), response, new MockFilterChain());
+            assertThat(response.getStatus()).isEqualTo(200);
         }
     }
 }

@@ -234,6 +234,24 @@ describe('AdjusterQueue export', () => {
     expect(wrapper.find('[data-test="export-limit"]').exists()).toBe(false)
   })
 
+  it('keeps the file for a minute, so browsers that save it later still can', async () => {
+    stubServer(45)
+    const wrapper = await mountQueue()
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+
+    try {
+      await wrapper.get('[data-test="export"]').trigger('click')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(saved).toEqual(['claims-2026-12-02.csv'])
+      expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:claims')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows why an export was refused instead of saving the error as the file', async () => {
     stubServer(45, {
       ok: false,

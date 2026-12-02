@@ -70,6 +70,7 @@ The schema is created automatically on the backend's first start.
    | `DEMO_RESET_CRON` | `0 0 3 * * *` (resets demo data daily at 03:00 UTC) |
    | `NOTIFICATIONS_ENABLED` | `false` |
    | `RATE_LIMIT_PER_MINUTE` | optional; requests per minute each signed-in user may make (default `120`, `0` turns it off) |
+   | `EXPORT_RATE_LIMIT_PER_MINUTE` | optional; CSV exports per minute each signed-in user may make, on top of the limit above (default `5`, `0` turns it off) |
    | `FRONTEND_URL` | your Vercel URL (step 4), used for links in emails |
 
 4. Create the service and wait for the first deploy. Check `https://claimdesk-api.onrender.com/api/ping`

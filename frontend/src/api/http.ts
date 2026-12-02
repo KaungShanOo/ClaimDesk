@@ -54,6 +54,8 @@ async function errorFrom(res: Response): Promise<ApiError> {
   )
 }
 
+const REVOKE_DOWNLOAD_AFTER_MS = 60_000
+
 /**
  * Downloads a file from the API and saves it under the name the server gives. Fetched rather than linked, so a
  * refusal (an expired login, the rate limit) throws a readable ApiError instead of being saved as the file.
@@ -74,8 +76,9 @@ export async function download(path: string, fallbackName: string): Promise<void
   document.body.append(link)
   link.click()
   link.remove()
-  // After the click has started the download
-  setTimeout(() => URL.revokeObjectURL(url), 0)
+  // The click only queues the download, and some browsers (Firefox, Safari) read the file later: freeing it at once
+  // can fail the download. A minute is ample; until then the file just stays in memory.
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DOWNLOAD_AFTER_MS)
 }
 
 /** The file name in a Content-Disposition header such as `attachment; filename="claims-2026-12-02.csv"`. */

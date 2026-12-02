@@ -33,19 +33,25 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    /** A limit of 0 means none. */
+    private static RateLimiter limiter(int perMinute, Clock clock) {
+        return perMinute > 0 ? new RateLimiter(perMinute, clock) : null;
+    }
+
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JsonMapper json,
             Clock clock,
-            @Value("${app.rate-limit.requests-per-minute}") int requestsPerMinute)
+            @Value("${app.rate-limit.requests-per-minute}") int requestsPerMinute,
+            @Value("${app.rate-limit.exports-per-minute}") int exportsPerMinute)
             throws Exception {
         var problems = new SecurityProblemResponses(json);
-        if (requestsPerMinute > 0) {
+        if (requestsPerMinute > 0 || exportsPerMinute > 0) {
             // Built here rather than as a bean: Spring Boot would also register a Filter bean on its own, outside
             // the security chain, where it would run before the user is known
             http.addFilterAfter(
-                    new RateLimitFilter(new RateLimiter(requestsPerMinute, clock), problems),
+                    new RateLimitFilter(limiter(requestsPerMinute, clock), limiter(exportsPerMinute, clock), problems),
                     BearerTokenAuthenticationFilter.class);
         }
         return http
