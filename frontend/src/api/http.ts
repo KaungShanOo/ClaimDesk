@@ -57,10 +57,11 @@ async function errorFrom(res: Response): Promise<ApiError> {
 const REVOKE_DOWNLOAD_AFTER_MS = 60_000
 
 /**
- * Downloads a file from the API and saves it under the name the server gives. Fetched rather than linked, so a
- * refusal (an expired login, the rate limit) throws a readable ApiError instead of being saved as the file.
+ * Downloads a file from the API and saves it as `name`, or else under the name the server gives. Fetched rather than
+ * linked, so a refusal (an expired login, the rate limit) throws a readable ApiError instead of being saved as the
+ * file.
  */
-export async function download(path: string, fallbackName: string): Promise<void> {
+export async function download(path: string, name?: string): Promise<void> {
   let res: Response
   try {
     res = await fetch(`/api${path}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
@@ -72,7 +73,7 @@ export async function download(path: string, fallbackName: string): Promise<void
   const url = URL.createObjectURL(await res.blob())
   const link = document.createElement('a')
   link.href = url
-  link.download = fileName(res.headers.get('Content-Disposition')) ?? fallbackName
+  link.download = name ?? fileName(res.headers.get('Content-Disposition')) ?? 'download'
   document.body.append(link)
   link.click()
   link.remove()

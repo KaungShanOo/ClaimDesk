@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AdjusterQueue from '../AdjusterQueue.vue'
+import { todayIso } from '@/utils/format'
 
 const emptyPage = { items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 }
 const summary = { submitted: 1, inReview: 0, waitingTooLong: 0, waitingAlertDays: 2 }
@@ -219,7 +220,7 @@ describe('AdjusterQueue export', () => {
     vi.restoreAllMocks()
   })
 
-  it('downloads the applied filters and sort, without the page, under the server’s file name', async () => {
+  it('downloads the applied filters and sort, without the page, named with the local date', async () => {
     const fetch = stubServer(45)
     const wrapper = await mountQueue('/?status=REJECTED&sort=AMOUNT&direction=ASC&page=2')
 
@@ -229,7 +230,7 @@ describe('AdjusterQueue export', () => {
     expect(fetch.mock.calls.map(([url]) => url)).toContain(
       '/api/claims/export?status=REJECTED&sort=AMOUNT&direction=ASC',
     )
-    expect(saved).toEqual(['claims-2026-12-02.csv'])
+    expect(saved).toEqual([`claims-${todayIso()}.csv`])
     expect(wrapper.find('[data-test="export-error"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="export-limit"]').exists()).toBe(false)
   })
@@ -242,7 +243,7 @@ describe('AdjusterQueue export', () => {
     try {
       await wrapper.get('[data-test="export"]').trigger('click')
       await vi.advanceTimersByTimeAsync(0)
-      expect(saved).toEqual(['claims-2026-12-02.csv'])
+      expect(saved).toEqual([`claims-${todayIso()}.csv`])
       expect(URL.revokeObjectURL).not.toHaveBeenCalled()
 
       await vi.advanceTimersByTimeAsync(60_000)

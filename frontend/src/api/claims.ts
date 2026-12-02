@@ -1,3 +1,4 @@
+import { todayIso } from '@/utils/format'
 import { api, ApiError, download } from './http'
 
 export type ClaimType = 'AUTO' | 'PROPERTY' | 'TRAVEL' | 'HEALTH'
@@ -158,9 +159,12 @@ export function claimExportPath(filters: ClaimFilters): string {
   return query ? `/claims/export?${query}` : '/claims/export'
 }
 
-/** Downloads the claims these filters show as a CSV file; throws ApiError if the server refuses. */
+/**
+ * Downloads the claims these filters show as a CSV file; throws ApiError if the server refuses. Named with the
+ * adjuster's own date: the server only knows UTC, which is a day off for part of the day outside it.
+ */
 export const exportClaims = (filters: ClaimFilters) =>
-  download(claimExportPath(filters), 'claims.csv')
+  download(claimExportPath(filters), `claims-${todayIso()}.csv`)
 
 /** The adjuster queue at a glance (adjusters only). */
 export interface QueueSummary {
