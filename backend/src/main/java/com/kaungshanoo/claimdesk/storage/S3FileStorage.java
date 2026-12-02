@@ -48,6 +48,13 @@ class S3FileStorage implements FileStorage {
     }
 
     @Override
+    public URI presignView(String key, Duration validFor) {
+        var presigned = presigner.presignGetObject(
+                p -> p.signatureDuration(validFor).getObjectRequest(r -> r.bucket(bucket).key(key)));
+        return toUri(presigned.url());
+    }
+
+    @Override
     public Optional<Long> sizeOf(String key) {
         try {
             return Optional.of(s3.headObject(r -> r.bucket(bucket).key(key)).contentLength());

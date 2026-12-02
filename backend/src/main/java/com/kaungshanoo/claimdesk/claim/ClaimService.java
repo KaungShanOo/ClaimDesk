@@ -1,6 +1,5 @@
 package com.kaungshanoo.claimdesk.claim;
 
-import com.kaungshanoo.claimdesk.claim.AttachmentDtos.AttachmentResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimDetailResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimEventResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimResponse;
@@ -33,6 +32,7 @@ public class ClaimService {
     private final AttachmentRepository attachments;
     private final UserRepository users;
     private final ClaimEmails emails;
+    private final Thumbnails thumbnails;
     private final Clock clock;
 
     public ClaimService(
@@ -41,12 +41,14 @@ public class ClaimService {
             AttachmentRepository attachments,
             UserRepository users,
             ClaimEmails emails,
+            Thumbnails thumbnails,
             Clock clock) {
         this.claims = claims;
         this.events = events;
         this.attachments = attachments;
         this.users = users;
         this.emails = emails;
+        this.thumbnails = thumbnails;
         this.clock = clock;
     }
 
@@ -124,7 +126,7 @@ public class ClaimService {
                 .toList();
         var documents = attachments.findByClaimIdAndStatusOrderByCreatedAtAsc(claim.getId(), AttachmentStatus.AVAILABLE)
                 .stream()
-                .map(AttachmentResponse::from)
+                .map(thumbnails::describe)
                 .toList();
         var next = user.role() == Role.ADJUSTER ? claim.getStatus().next() : Set.<ClaimStatus>of();
         return new ClaimDetailResponse(ClaimResponse.from(claim), history, documents, next);

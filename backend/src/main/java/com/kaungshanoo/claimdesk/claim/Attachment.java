@@ -11,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 @Entity
@@ -99,6 +100,15 @@ public class Attachment {
 
     public String getStorageKey() {
         return storageKey;
+    }
+
+    /**
+     * Where the thumbnail Lambda saves this file's preview (lambda/thumbnails/src/handler.py), if it's a photo.
+     * The Lambda makes previews asynchronously, so one may not exist yet, or ever, on storage without the Lambda.
+     */
+    Optional<String> thumbnailKey() {
+        boolean photo = FileType.fromContentType(contentType).filter(FileType::isImage).isPresent();
+        return photo ? Optional.of("thumbnails/" + storageKey + ".jpg") : Optional.empty();
     }
 
     public AttachmentStatus getStatus() {

@@ -27,6 +27,11 @@ enum FileType {
         return contentType;
     }
 
+    /** Photos get a thumbnail; PDFs don't. */
+    boolean isImage() {
+        return this != PDF;
+    }
+
     static Optional<FileType> fromContentType(String contentType) {
         return Arrays.stream(values()).filter(t -> t.contentType.equalsIgnoreCase(contentType)).findFirst();
     }

@@ -46,6 +46,11 @@ export interface Attachment {
   sizeBytes: number
   uploadedBy: string
   uploadedAt: string
+  /**
+   * A signed link to a small JPEG preview, for photos where the thumbnail Lambda runs; null otherwise. The preview
+   * is made in the background after upload, so the link can fail at first: show a plain icon then.
+   */
+  thumbnailUrl: string | null
 }
 
 /** A claim with its history and the statuses the viewer may move it to (empty for customers). */

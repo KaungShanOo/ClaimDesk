@@ -1,6 +1,8 @@
 package com.kaungshanoo.claimdesk.claim;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,8 +17,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Map;
+import com.kaungshanoo.claimdesk.storage.StorageProperties;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
 
 /** Uploads go through real signed URLs to a moto S3 emulator, exactly as a browser would send them. */
 class AttachmentIntegrationTests extends ApiTestSupport {
@@ -24,6 +30,15 @@ class AttachmentIntegrationTests extends ApiTestSupport {
     static final HttpClient http = HttpClient.newHttpClient();
     static final byte[] PDF = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
     static final byte[] FAKE_PDF = "MZ\u0090 this is really a program".getBytes(StandardCharsets.ISO_8859_1);
+
+    // A PNG as far as the server's check goes: the signature, then anything
+    static final byte[] PNG = "\u0089PNG\r\n\u001a\n not really pixels".getBytes(StandardCharsets.ISO_8859_1);
+
+    @Autowired
+    S3Client s3;
+
+    @Autowired
+    StorageProperties storage;
 
     String customer;
     String claimId;
@@ -189,5 +204,34 @@ class AttachmentIntegrationTests extends ApiTestSupport {
         String url = JsonPath.read(ticket, "$.url");
         assertThat(url).doesNotContain("secret").contains("/claims/" + claimId + "/");
         assertThat(Arrays.asList(url.split("\\?")[0].split("/"))).doesNotContain("..");
+    }
+
+    @Test
+    void aPhotoLinksToThePreviewTheLambdaMade() throws Exception {
+        newClaim();
+        String id = upload("kitchen.png", "image/png", PNG);
+        // What the thumbnail Lambda does after an upload, under the key it uses
+        byte[] preview = "a small jpeg".getBytes(StandardCharsets.US_ASCII);
+        s3.putObject(r -> r.bucket(storage.bucket()).key("thumbnails/claims/" + claimId + "/" + id + ".jpg")
+                .contentType("image/jpeg"), RequestBody.fromBytes(preview));
+
+        complete(customer, id).andExpect(jsonPath("$.thumbnailUrl").value(startsWith("http")));
+        String detail = getAs(adjusterToken(), "/api/claims/" + claimId)
+                .andReturn().getResponse().getContentAsString();
+
+        var shown = http.send(HttpRequest.newBuilder(URI.create(JsonPath.read(detail, "$.documents[0].thumbnailUrl")))
+                .build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(shown.statusCode()).isEqualTo(200);
+        assertThat(shown.body()).isEqualTo(preview);
+        // Shown in the page, not saved as a download
+        assertThat(shown.headers().firstValue("Content-Disposition")).isEmpty();
+    }
+
+    @Test
+    void pdfsHaveNoPreview() throws Exception {
+        newClaim();
+        complete(customer, upload("receipt.pdf", "application/pdf", PDF))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.thumbnailUrl").value(nullValue()));
     }
 }

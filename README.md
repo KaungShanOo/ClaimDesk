@@ -165,7 +165,16 @@ S3 ObjectRemoved  claims/...                      ──▶ Lambda ────�
 - **Least privilege.** The function can read `claims/*` and write or delete `thumbnails/*`, nothing else.
 - **No location data in previews.** Phone photos often carry the GPS position where they were taken. Thumbnails are rebuilt from the pixels alone, after applying the photo's rotation, so no EXIF or other metadata carries over.
 - **Hostile files are skipped, not crashed on.** PDFs, files that only pretend to be images, and decompression bombs (a small file that decodes into a huge image) get no thumbnail.
+- **Shown in the claim.** With `THUMBNAILS_ENABLED=true`, the API gives each photo a 15-minute signed `thumbnailUrl` (signed locally, so listing documents makes no storage calls), and the documents list shows the preview. The Lambda runs a moment after upload, so the page retries a missing preview a few times, then shows a plain file icon. The setting is off by default, because without the Lambda there are no previews to link to.
 - **Tested without AWS.** pytest runs the handler against moto's in-memory S3 in CI. [`template.yaml`](lambda/thumbnails/template.yaml) (AWS SAM) deploys the bucket, the function on arm64 and its two triggers.
+
+**See previews locally.** The S3 emulator can't call Lambda, so [`run_local.py`](lambda/thumbnails/run_local.py) stands in for S3's notifications: it watches the emulator's bucket and passes the real handler the same events S3 would send.
+
+```bash
+cd lambda/thumbnails && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python run_local.py                                 # leave running
+cd backend && DEMO_ENABLED=true THUMBNAILS_ENABLED=true ./mvnw spring-boot:run
+```
 
 The free live demo stores files in Cloudflare R2, which can't trigger Lambda, so thumbnails run only in an AWS deployment.
 
