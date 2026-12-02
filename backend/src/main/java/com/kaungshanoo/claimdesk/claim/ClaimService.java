@@ -90,7 +90,7 @@ public class ClaimService {
         return ClaimResponse.from(claims.findWithCustomerById(claim.getId()).orElseThrow());
     }
 
-    /** Customers only ever see their own claims; adjusters see all, and can search by customer. */
+    /** One page of the claims this user may see (see {@link #visibleClaims}), at most {@link #MAX_PAGE_SIZE} long. */
     @Transactional(readOnly = true)
     public PageResponse<ClaimResponse> list(
             CurrentUser user,
