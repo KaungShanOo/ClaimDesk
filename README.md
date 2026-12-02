@@ -41,8 +41,8 @@ The browser talks to one origin: Vercel serves the app and forwards `/api/*` to 
 | --- | --- |
 | Backend | Java 17, Spring Boot 4, Spring Security (JWT), Spring Data JPA, Flyway, PostgreSQL |
 | Frontend | Vue 3, TypeScript, Vue Router, Pinia, Tailwind CSS, Vite |
-| Cloud | AWS S3 (AWS SDK v2; moto emulator locally). Email over SMTP (Mailpit locally). Planned: Lambda (Python) |
-| Quality | JUnit 5, Testcontainers, Vitest, ESLint, GitHub Actions |
+| Cloud | AWS S3 (AWS SDK v2; moto emulator locally), AWS Lambda (Python 3.13, Pillow, SAM). Email over SMTP (Mailpit locally) |
+| Quality | JUnit 5, Testcontainers, Vitest, pytest, ESLint, GitHub Actions |
 | API docs | OpenAPI 3.1 (springdoc, generated in a test), Swagger UI |
 
 ## Run locally
@@ -92,6 +92,7 @@ Every error uses the standard problem format (RFC 9457), with per-field messages
 ```bash
 cd backend && ./mvnw verify        # unit + integration tests (needs Docker for Testcontainers)
 cd frontend && npx vitest run      # component tests
+cd lambda/thumbnails && pip install -r requirements-dev.txt && python -m pytest   # thumbnail Lambda (S3 via moto)
 ```
 
 The API spec is generated from the code by a test, which fails if the committed spec is out of date. After changing an endpoint, update it with:
@@ -107,7 +108,7 @@ cd backend && ./mvnw test -Dtest=OpenApiSpecTests -Dopenapi.write=true
 - [x] Claims: customers submit and track claims; adjusters list, filter and review them
 - [x] Claim workflow: Submitted → In review → Approved / Rejected, with a full change history
 - [x] Documents: upload photos and PDFs straight to S3; the server verifies each file's real contents
-- [ ] Image thumbnails with a Python Lambda triggered by S3 uploads
+- [x] Image thumbnails with a Python Lambda triggered by S3 uploads (built and tested; runs on AWS, not in the free demo)
 - [x] Notifications: email on submission and every status change, through a transactional outbox
 - [x] Live demo with demo logins on free hosting (Vercel, Render, Neon, Cloudflare R2; see [docs/DEPLOY.md](docs/DEPLOY.md))
 - [x] API docs (OpenAPI), architecture diagram
@@ -130,6 +131,23 @@ Browser ──3. "done"──▶ API ──HEAD + read first bytes──▶ S3 �
 ```
 
 Files never pass through the API server, so it doesn't spend memory or bandwidth on them, the same pattern real S3 apps use.
+
+## Image thumbnails
+
+A Python Lambda ([`lambda/thumbnails`](lambda/thumbnails)) makes a small JPEG preview of every photo uploaded to a claim:
+
+```
+S3 ObjectCreated  claims/{claimId}/{attachmentId} ──▶ Lambda ──PNG/JPEG──▶ thumbnails/claims/{claimId}/{attachmentId}.jpg
+S3 ObjectRemoved  claims/...                      ──▶ Lambda ──────────▶ deletes the thumbnail
+```
+
+- **Can't trigger itself.** The bucket only notifies for `claims/`, and thumbnails are written under `thumbnails/`, so a thumbnail never starts another run (the classic S3-to-Lambda loop). The handler also ignores anything outside `claims/`.
+- **Least privilege.** The function can read `claims/*` and write or delete `thumbnails/*`, nothing else.
+- **No location data in previews.** Phone photos often carry the GPS position where they were taken. Thumbnails are rebuilt from the pixels alone, after applying the photo's rotation, so no EXIF or other metadata carries over.
+- **Hostile files are skipped, not crashed on.** PDFs, files that only pretend to be images, and decompression bombs (a small file that decodes into a huge image) get no thumbnail.
+- **Tested without AWS.** pytest runs the handler against moto's in-memory S3 in CI. [`template.yaml`](lambda/thumbnails/template.yaml) (AWS SAM) deploys the bucket, the function on arm64 and its two triggers.
+
+The free live demo stores files in Cloudflare R2, which can't trigger Lambda, so thumbnails run only in an AWS deployment.
 
 ## Email notifications
 

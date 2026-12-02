@@ -38,3 +38,19 @@ jobs:
       - run: npm run type-check
       - run: npx vitest run
       - run: npm run build-only
+
+  lambda:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lambda/thumbnails
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: lambda/thumbnails/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      # S3 is moto's in-memory emulator: no AWS account needed
+      - run: python -m pytest
