@@ -9,6 +9,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 /**
  * Answers 429 Too Many Requests, with a Retry-After header, to a signed-in user who goes over their request limit,
@@ -24,6 +25,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     static final String EXPORT_PATH = "/api/claims/export";
+    private static final String ADJUSTER = "ROLE_ADJUSTER";
+    private static final UrlPathHelper PATHS = new UrlPathHelper();
 
     private final RateLimiter limiter;
     private final RateLimiter exportLimiter;
@@ -42,7 +45,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken user) {
             // The token's subject is the user's id
             long retryAfterSeconds = spend(limiter, user.getName());
-            if (retryAfterSeconds == 0 && EXPORT_PATH.equals(request.getRequestURI())) {
+            if (retryAfterSeconds == 0 && isExport(request) && isAdjuster(user)) {
                 retryAfterSeconds = spend(exportLimiter, user.getName());
             }
             if (retryAfterSeconds > 0) {
@@ -52,6 +55,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
             }
         }
         chain.doFilter(request, response);
+    }
+
+    /**
+     * Matched on the decoded path, as Spring MVC routes it: the raw URI would let {@code /api/claims/%65xport}
+     * reach the export without spending from its limit.
+     */
+    private static boolean isExport(HttpServletRequest request) {
+        return EXPORT_PATH.equals(PATHS.getPathWithinApplication(request));
+    }
+
+    // Only adjusters may export: a customer's attempt is refused with 403 anyway, and shouldn't turn into a 429
+    private static boolean isAdjuster(JwtAuthenticationToken user) {
+        return user.getAuthorities().stream().anyMatch(a -> ADJUSTER.equals(a.getAuthority()));
     }
 
     private static long spend(RateLimiter limiter, String userId) {
