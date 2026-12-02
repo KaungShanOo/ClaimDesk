@@ -14,12 +14,17 @@ Paste secrets only into each service's dashboard; never commit them.
 ## 1. Neon (database)
 
 1. Sign up at https://neon.com and create a project named `claimdesk` in **AWS Asia Pacific (Singapore)**.
-2. On the project dashboard, click **Connect**, turn **Connection pooling off**, and copy the connection details:
-   host, database, user, password. (The app has its own connection pool; Neon's pooler would break it.)
-3. You'll turn these into three Render settings:
+2. On the project dashboard, click **Connect**, turn **Connection pooling off**, and copy the connection string,
+   `postgresql://<user>:<password>@<host>/<database>?sslmode=require&channel_binding=require`.
+   (The app has its own connection pool; Neon's pooler would break it.)
+3. Split it into three Render settings:
    - `DB_URL` = `jdbc:postgresql://<host>/<database>?sslmode=require`
    - `DB_USER` = the user
    - `DB_PASSWORD` = the password
+
+   Don't paste Neon's string as it is. The Java driver rejects `<user>:<password>@` in the URL, and its error
+   message prints the whole URL, password included, into the logs. It also doesn't know `channel_binding`;
+   `sslmode=require` already encrypts the connection.
 
 The schema is created automatically on the backend's first start.
 
