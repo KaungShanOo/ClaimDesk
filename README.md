@@ -99,7 +99,7 @@ Interactive docs (Swagger UI, with "Try it out") are at `/docs/index.html` in th
 | `GET` | `/api/auth/me` | Signed in | The current user |
 | `POST` | `/api/claims` | Customers | Submit a claim; starts as `SUBMITTED` |
 | `GET` | `/api/claims` | Signed in | Customers: their own claims. Adjusters: all claims, filtered by `status`, `type` and `search` (reference, customer name or email). Sorted by `sort` (`SUBMITTED`, `REFERENCE`, `CUSTOMER`, `TYPE`, `INCIDENT_DATE`, `AMOUNT`, `STATUS` or `REVIEWER`) and `direction` (`ASC` or `DESC`), newest first by default. Paged with `page` and `size` (max 50) |
-| `GET` | `/api/claims/export` | Adjusters | The claim list as a CSV file: same filters and sort, every page up to 5,000 claims, with each decision's time and note |
+| `GET` | `/api/claims/export` | Adjusters | The claim list as a CSV file: same filters and sort, every page up to 5,000 claims, with each decision's time and note. `X-Total-Count` says how many matched, so a cut-off file can be told apart |
 | `GET` | `/api/claims/summary` | Adjusters | Queue counts: new claims, claims in review, and new ones waiting more than 2 days |
 | `GET` | `/api/claims/{id}` | Owner or adjuster | One claim, with its full history, the statuses the viewer may move it to, and whether they may edit it |
 | `PUT` | `/api/claims/{id}` | Claim owner | Edit the claim while it's `SUBMITTED` |

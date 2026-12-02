@@ -26,6 +26,12 @@ final class ClaimCsv {
     /** One exported claim with its decision, if it has one. */
     record Row(Claim claim, ClaimEvent decision) {}
 
+    /**
+     * The claims to write, and how many matched in all: more than {@code rows} when the export was cut off at its
+     * limit.
+     */
+    record Export(List<Row> rows, long totalMatching) {}
+
     static final String BYTE_ORDER_MARK = "\uFEFF";
 
     static final List<String> HEADER = List.of(

@@ -73,6 +73,7 @@ class ClaimExportIntegrationTests extends ApiTestSupport {
         var result = export(adjuster, "search=" + email + "&sort=REFERENCE&direction=ASC")
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
+                .andExpect(header().string("X-Total-Count", "2"))
                 .andExpect(header().string(
                         "Content-Disposition", "attachment; filename=\"claims-%s.csv\"".formatted(LocalDate.now(ZoneOffset.UTC))));
 
@@ -108,7 +109,10 @@ class ClaimExportIntegrationTests extends ApiTestSupport {
 
     @Test
     void noMatchesGivesJustTheHeader() throws Exception {
-        assertThat(lines(export(adjuster, "search=" + email + "&type=HEALTH"))).hasSize(1);
+        var result = export(adjuster, "search=" + email + "&type=HEALTH")
+                .andExpect(header().string("X-Total-Count", "0"));
+
+        assertThat(lines(result)).hasSize(1);
     }
 
     @Test

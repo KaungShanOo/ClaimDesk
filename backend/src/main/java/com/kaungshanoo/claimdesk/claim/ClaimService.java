@@ -16,7 +16,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -112,11 +111,11 @@ public class ClaimService {
 
     /**
      * Adjusters only (the controller checks): the claims the list shows with the same filters and sort, all pages
-     * up to {@link #MAX_EXPORT_ROWS}, each with its approval or rejection.
+     * up to {@link #MAX_EXPORT_ROWS}, each with its approval or rejection, and how many matched in all.
      * The decisions come in one query, not one per claim.
      */
     @Transactional(readOnly = true)
-    public List<ClaimCsv.Row> export(
+    public ClaimCsv.Export export(
             CurrentUser user,
             ClaimStatus status,
             ClaimType type,
@@ -125,14 +124,16 @@ public class ClaimService {
             ClaimSort sort,
             Sort.Direction direction) {
         var spec = visibleClaims(user, status, type, search, mine);
-        var found = claims.findAll(spec, PageRequest.of(0, MAX_EXPORT_ROWS, sort.toSort(direction))).getContent();
+        var page = claims.findAll(spec, PageRequest.of(0, MAX_EXPORT_ROWS, sort.toSort(direction)));
+        var found = page.getContent();
         var ids = found.stream().map(Claim::getId).toList();
         Map<UUID, ClaimEvent> decisions = ids.isEmpty()
                 ? Map.of()
                 : events.findDecisions(ids, ClaimEventKind.STATUS_CHANGED, DECIDED).stream()
                         // Decided claims are final, so each has at most one decision
                         .collect(Collectors.toMap(event -> event.getClaim().getId(), event -> event, (a, b) -> a));
-        return found.stream().map(claim -> new ClaimCsv.Row(claim, decisions.get(claim.getId()))).toList();
+        var rows = found.stream().map(claim -> new ClaimCsv.Row(claim, decisions.get(claim.getId()))).toList();
+        return new ClaimCsv.Export(rows, page.getTotalElements());
     }
 
     /** Customers only ever see their own claims; adjusters see all, and can search by customer. */

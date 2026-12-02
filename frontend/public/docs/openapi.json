@@ -416,7 +416,16 @@
                 }
               }
             },
-            "description" : "A CSV file"
+            "description" : "A CSV file",
+            "headers" : {
+              "X-Total-Count" : {
+                "description" : "How many claims matched in all; more than the file holds when it was cut off",
+                "schema" : {
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           },
           "400" : {
             "content" : {

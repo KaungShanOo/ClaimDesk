@@ -2,6 +2,7 @@ package com.kaungshanoo.claimdesk.claim;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -43,6 +44,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/claims")
 @Tag(name = "Claims", description = "Submit, list and review claims")
 public class ClaimController {
+
+    static final String TOTAL_COUNT_HEADER = "X-Total-Count";
 
     private final ClaimService claims;
     private final Clock clock;
@@ -98,6 +101,10 @@ public class ClaimController {
     @ApiResponse(
             responseCode = "200",
             description = "A CSV file",
+            headers = @Header(
+                    name = ClaimController.TOTAL_COUNT_HEADER,
+                    description = "How many claims matched in all; more than the file holds when it was cut off",
+                    schema = @Schema(type = "integer")),
             content = @Content(mediaType = "text/csv", schema = @Schema(type = "string")))
     @ApiResponse(responseCode = "400", description = "Unknown status, type or sort")
     @ApiResponse(responseCode = "403", description = "Not an adjuster")
@@ -120,14 +127,16 @@ public class ClaimController {
             HttpServletResponse response)
             throws IOException {
         // Load everything first, so an error still becomes a normal error response rather than half a file
-        var rows = claims.export(CurrentUser.from(jwt), status, type, search, mine, sort, direction);
+        var export = claims.export(CurrentUser.from(jwt), status, type, search, mine, sort, direction);
         String fileName = "claims-%s.csv".formatted(LocalDate.now(clock));
         response.setContentType("text/csv");
         response.setCharacterEncoding("UTF-8");
         response.setHeader(
                 HttpHeaders.CONTENT_DISPOSITION,
                 ContentDisposition.attachment().filename(fileName).build().toString());
-        ClaimCsv.write(rows, response.getWriter());
+        // So an API client can tell the file was cut off at the limit
+        response.setHeader(TOTAL_COUNT_HEADER, String.valueOf(export.totalMatching()));
+        ClaimCsv.write(export.rows(), response.getWriter());
     }
 
     @Operation(
