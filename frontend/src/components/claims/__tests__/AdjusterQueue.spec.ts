@@ -267,6 +267,29 @@ describe('AdjusterQueue export', () => {
     expect(wrapper.get('[data-test="export-error"]').text()).toBe('Please log in again.')
   })
 
+  it('clears an export error once the filters change', async () => {
+    stubServer(45, {
+      ok: false,
+      status: 429,
+      json: () => Promise.resolve({ detail: 'Too many requests. Wait a moment and try again.' }),
+    })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: AdjusterQueue }],
+    })
+    await router.push('/')
+    const wrapper = mount(AdjusterQueue, { global: { plugins: [router] } })
+    await flushPromises()
+    await wrapper.get('[data-test="export"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="export-error"]').exists()).toBe(true)
+
+    await router.push('/?status=REJECTED')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="export-error"]').exists()).toBe(false)
+  })
+
   it('says when only the first 5,000 claims will be exported', async () => {
     stubServer(5001)
     const wrapper = await mountQueue()

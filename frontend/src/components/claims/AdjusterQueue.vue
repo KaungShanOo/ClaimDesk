@@ -269,6 +269,8 @@ function sameQuery(a: Record<string, string>, b: Record<string, unknown>) {
 }
 
 watch(filters, load, { immediate: true })
+// An export error was about the previous view, not this one
+watch(filters, () => (exportError.value = ''))
 
 function refreshOnReturn() {
   if (document.visibilityState === 'visible') refresh(REFRESH_ON_RETURN_AFTER_MS)
