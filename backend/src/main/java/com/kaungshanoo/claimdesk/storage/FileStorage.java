@@ -14,6 +14,9 @@ public interface FileStorage {
     /** A short-lived URL that downloads the file under the given name. */
     URI presignDownload(String key, String fileName, Duration validFor);
 
+    /** A short-lived URL that shows the file in the page (for example in an {@code <img>}), rather than saving it. */
+    URI presignView(String key, Duration validFor);
+
     /** The stored object's size, or empty if nothing has been uploaded under this key. */
     Optional<Long> sizeOf(String key);
 

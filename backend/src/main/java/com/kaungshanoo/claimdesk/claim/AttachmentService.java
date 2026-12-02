@@ -31,14 +31,21 @@ public class AttachmentService {
     private final ClaimService claims;
     private final UserRepository users;
     private final FileStorage storage;
+    private final Thumbnails thumbnails;
     private final Clock clock;
 
     public AttachmentService(
-            AttachmentRepository attachments, ClaimService claims, UserRepository users, FileStorage storage, Clock clock) {
+            AttachmentRepository attachments,
+            ClaimService claims,
+            UserRepository users,
+            FileStorage storage,
+            Thumbnails thumbnails,
+            Clock clock) {
         this.attachments = attachments;
         this.claims = claims;
         this.users = users;
         this.storage = storage;
+        this.thumbnails = thumbnails;
         this.clock = clock;
     }
 
@@ -82,7 +89,7 @@ public class AttachmentService {
         }
         requireRoom(claim);
         attachment.markAvailable();
-        return AttachmentResponse.from(attachment);
+        return thumbnails.describe(attachment);
     }
 
     /** Anyone who can see the claim can download its documents, through a link that expires in minutes. */

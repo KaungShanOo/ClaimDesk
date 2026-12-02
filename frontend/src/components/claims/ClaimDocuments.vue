@@ -11,12 +11,33 @@
         :key="doc.id"
         class="flex items-center justify-between gap-4 px-4 py-3"
       >
-        <div class="min-w-0">
-          <p class="truncate text-sm font-medium" :title="doc.fileName">{{ doc.fileName }}</p>
-          <p class="text-xs text-slate-500">
-            {{ ALLOWED_FILE_TYPES[doc.contentType] ?? 'File' }} · {{ formatBytes(doc.sizeBytes) }} ·
-            added by {{ doc.uploadedBy }} · {{ formatDate(doc.uploadedAt) }}
-          </p>
+        <div class="flex min-w-0 items-center gap-3">
+          <img
+            v-if="showsPreview(doc)"
+            :key="`${doc.id}-${previews[doc.id]?.attempt ?? 0}`"
+            :src="doc.thumbnailUrl!"
+            :alt="`Preview of ${doc.fileName}`"
+            class="size-12 shrink-0 rounded-md border border-slate-200 bg-slate-50 object-cover"
+            loading="lazy"
+            data-test="thumbnail"
+            @error="onPreviewError(doc)"
+          />
+          <span
+            v-else
+            class="flex size-12 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-500"
+            aria-hidden="true"
+            data-test="file-icon"
+          >
+            {{ ALLOWED_FILE_TYPES[doc.contentType] ?? 'File' }}
+          </span>
+          <div class="min-w-0">
+            <p class="truncate text-sm font-medium" :title="doc.fileName">{{ doc.fileName }}</p>
+            <p class="text-xs text-slate-500">
+              {{ ALLOWED_FILE_TYPES[doc.contentType] ?? 'File' }} ·
+              {{ formatBytes(doc.sizeBytes) }} · added by {{ doc.uploadedBy }} ·
+              {{ formatDate(doc.uploadedAt) }}
+            </p>
+          </div>
         </div>
         <button
           type="button"
@@ -59,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, reactive, ref } from 'vue'
 import {
   ALLOWED_FILE_TYPES,
   MAX_FILE_BYTES,
@@ -79,6 +100,33 @@ interface UploadState {
   done: boolean
   error?: string
 }
+
+/** Per document: how many times its preview has been tried, and whether we gave up and show an icon. */
+const previews = reactive<Record<string, { attempt: number; failed: boolean }>>({})
+const retryTimers = new Set<ReturnType<typeof setTimeout>>()
+
+/** The Lambda makes previews a moment after upload, so a fresh photo's preview may not exist yet. */
+const PREVIEW_RETRIES = 3
+const PREVIEW_RETRY_MS = 2000
+
+function showsPreview(doc: Attachment) {
+  return !!doc.thumbnailUrl && !previews[doc.id]?.failed
+}
+
+function onPreviewError(doc: Attachment) {
+  const state = (previews[doc.id] ??= { attempt: 0, failed: false })
+  if (state.attempt >= PREVIEW_RETRIES) {
+    state.failed = true // not a readable photo, or no preview here: the icon says enough
+    return
+  }
+  const timer = setTimeout(() => {
+    retryTimers.delete(timer)
+    state.attempt++ // a new key re-creates the <img>, which asks for the preview again
+  }, PREVIEW_RETRY_MS)
+  retryTimers.add(timer)
+}
+
+onBeforeUnmount(() => retryTimers.forEach(clearTimeout))
 
 const uploads = ref<UploadState[]>([])
 const downloadError = ref('')

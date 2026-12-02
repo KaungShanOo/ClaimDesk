@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ClaimDocuments from '../ClaimDocuments.vue'
+import type { Attachment } from '@/api/claims'
 
 type Reply = { status: number; body?: unknown }
 
@@ -51,6 +52,7 @@ describe('ClaimDocuments', () => {
       fileName: 'receipt.pdf',
       contentType: 'application/pdf',
       sizeBytes: 9,
+      thumbnailUrl: null,
     }
     const fetch = fetchSequence(
       {
@@ -101,5 +103,54 @@ describe('ClaimDocuments', () => {
 
     expect(wrapper.get('[data-test="upload-status"]').text()).toContain("isn't a real PDF")
     expect(wrapper.emitted('uploaded')).toBeUndefined()
+  })
+
+  describe('previews', () => {
+    const doc = (overrides: Partial<Attachment>): Attachment => ({
+      id: 'a1',
+      fileName: 'kitchen.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: 2048,
+      uploadedBy: 'Ana',
+      uploadedAt: '2026-12-01T10:00:00Z',
+      thumbnailUrl: 'https://storage.example/thumbnails/claims/c1/a1.jpg?sig',
+      ...overrides,
+    })
+    const mountWith = (documents: Attachment[]) =>
+      mount(ClaimDocuments, { props: { claimId: 'c1', documents, canUpload: false } })
+
+    afterEach(() => vi.useRealTimers())
+
+    it('shows a photo as its preview', () => {
+      const img = mountWith([doc({})]).get('[data-test="thumbnail"]')
+
+      expect(img.attributes('src')).toBe('https://storage.example/thumbnails/claims/c1/a1.jpg?sig')
+      expect(img.attributes('alt')).toBe('Preview of kitchen.jpg')
+    })
+
+    it('shows an icon for documents without a preview', () => {
+      const wrapper = mountWith([
+        doc({ fileName: 'receipt.pdf', contentType: 'application/pdf', thumbnailUrl: null }),
+      ])
+
+      expect(wrapper.find('[data-test="thumbnail"]').exists()).toBe(false)
+      expect(wrapper.get('[data-test="file-icon"]').text()).toBe('PDF')
+    })
+
+    it('retries a preview that is not ready yet, then settles on an icon', async () => {
+      vi.useFakeTimers()
+      const wrapper = mountWith([doc({})])
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await wrapper.get('[data-test="thumbnail"]').trigger('error')
+        await vi.advanceTimersByTimeAsync(2000)
+        // Still trying: the image is back, asking for the preview again
+        expect(wrapper.find('[data-test="thumbnail"]').exists()).toBe(true)
+      }
+      await wrapper.get('[data-test="thumbnail"]').trigger('error')
+
+      expect(wrapper.find('[data-test="thumbnail"]').exists()).toBe(false)
+      expect(wrapper.get('[data-test="file-icon"]').text()).toBe('JPEG')
+    })
   })
 })

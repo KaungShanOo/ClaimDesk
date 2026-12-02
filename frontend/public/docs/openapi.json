@@ -746,6 +746,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "thumbnailUrl" : {
+            "type" : "string",
+            "format" : "uri"
+          },
           "uploadedAt" : {
             "type" : "string",
             "format" : "date-time"

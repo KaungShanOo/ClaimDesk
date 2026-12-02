@@ -26,6 +26,8 @@ import org.springframework.test.web.servlet.ResultActions;
             "spring.mail.host=localhost",
             "spring.mail.port=3025",
             "app.notifications.scheduler-enabled=false",
+            // Photo previews: tests stand in for the thumbnail Lambda by putting a preview in storage themselves
+            "app.storage.thumbnails-enabled=true",
             // API docs (OpenApiSpecTests): stable key order so the committed spec diffs cleanly, and only the
             // error responses each endpoint declares instead of every exception handler on every endpoint
             "springdoc.writer-with-order-by-keys=true",
