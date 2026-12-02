@@ -13,16 +13,20 @@ import com.kaungshanoo.claimdesk.web.CurrentUser;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -75,6 +79,40 @@ public class ClaimController {
     @GetMapping("/{id}")
     ClaimDetailResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return claims.get(CurrentUser.from(jwt), id);
+    }
+
+    @Operation(
+            summary = "Edit a claim",
+            description = "The claim's customer only, while it's `SUBMITTED`: once review starts, it can't change.")
+    @ApiResponse(responseCode = "200", description = "The updated claim")
+    @ApiResponse(responseCode = "400", description = "Invalid fields")
+    @ApiResponse(responseCode = "403", description = "Not a customer")
+    @ApiResponse(responseCode = "404", description = "No such claim, or it belongs to another customer")
+    @ApiResponse(
+            responseCode = "409",
+            description = "Review has started, or an adjuster started it at the same moment")
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    ClaimDetailResponse update(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody CreateClaimRequest request) {
+        return claims.update(CurrentUser.from(jwt), id, request);
+    }
+
+    @Operation(
+            summary = "Delete a claim",
+            description = "The claim's customer only, while it's `SUBMITTED`. Deletes the claim, its history and "
+                    + "its documents for good.")
+    @ApiResponse(responseCode = "204", description = "Deleted")
+    @ApiResponse(responseCode = "403", description = "Not a customer")
+    @ApiResponse(responseCode = "404", description = "No such claim, or it belongs to another customer")
+    @ApiResponse(
+            responseCode = "409",
+            description = "Review has started, or an adjuster started it at the same moment")
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('CUSTOMER')")
+    void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        claims.delete(CurrentUser.from(jwt), id);
     }
 
     /** Only adjusters move claims through the workflow. */

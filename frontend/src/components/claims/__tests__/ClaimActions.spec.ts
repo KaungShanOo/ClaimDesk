@@ -19,6 +19,7 @@ function claimWith(status: ClaimStatus, nextStatuses: ClaimStatus[]): ClaimDetai
     history: [],
     documents: [],
     nextStatuses,
+    editable: false,
   }
 }
 

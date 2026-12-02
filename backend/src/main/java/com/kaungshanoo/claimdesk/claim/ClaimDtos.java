@@ -21,6 +21,7 @@ public final class ClaimDtos {
 
     private ClaimDtos() {}
 
+    /** A new claim, or the corrected details of one that hasn't been reviewed yet. */
     public record CreateClaimRequest(
             @NotNull ClaimType type,
             @NotNull @PastOrPresent(message = "must be today or earlier") LocalDate incidentDate,
@@ -82,14 +83,17 @@ public final class ClaimDtos {
     }
 
     /**
-     * One claim with its full history, plus the statuses the viewer may move it to
-     * (always empty for customers), so the UI doesn't duplicate the workflow rules.
+     * One claim with its full history, plus what the viewer may do with it, so the UI doesn't duplicate the
+     * workflow rules: {@code nextStatuses} the statuses they may move it to (always empty for customers), and
+     * {@code editable} whether they may edit or delete it and remove its documents (only its customer, before
+     * review starts).
      */
     public record ClaimDetailResponse(
             @JsonUnwrapped ClaimResponse claim,
             List<ClaimEventResponse> history,
             List<AttachmentDtos.AttachmentResponse> documents,
-            Set<ClaimStatus> nextStatuses) {}
+            Set<ClaimStatus> nextStatuses,
+            boolean editable) {}
 
     /** A page of results in a stable shape, rather than serializing Spring's Page directly. */
     public record PageResponse<T>(List<T> items, int page, int size, long totalItems, int totalPages) {

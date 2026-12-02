@@ -98,11 +98,14 @@ Interactive docs (Swagger UI, with "Try it out") are at `/docs/index.html` in th
 | `GET` | `/api/auth/me` | Signed in | The current user |
 | `POST` | `/api/claims` | Customers | Submit a claim; starts as `SUBMITTED` |
 | `GET` | `/api/claims` | Signed in | Customers: their own claims. Adjusters: all claims, filtered by `status`, `type` and `search` (reference, customer name or email). Paged with `page` and `size` (max 50) |
-| `GET` | `/api/claims/{id}` | Owner or adjuster | One claim, with its full history and the statuses the viewer may move it to |
+| `GET` | `/api/claims/{id}` | Owner or adjuster | One claim, with its full history, the statuses the viewer may move it to, and whether they may edit it |
+| `PUT` | `/api/claims/{id}` | Claim owner | Edit the claim while it's `SUBMITTED` |
+| `DELETE` | `/api/claims/{id}` | Claim owner | Delete the claim, its history and its files while it's `SUBMITTED` |
 | `POST` | `/api/claims/{id}/transitions` | Adjusters | Move a claim along the workflow (`{"status": "APPROVED", "note": "..."}`); a note is required to reject |
 | `POST` | `/api/claims/{id}/attachments` | Claim owner | Get a signed upload link for one PDF, PNG or JPEG (max 10 MB) |
 | `POST` | `/api/claims/{id}/attachments/{attachmentId}/complete` | Claim owner | After uploading: verify the file and add it to the claim |
 | `GET` | `/api/claims/{id}/attachments/{attachmentId}/download` | Owner or adjuster | A download link that expires in 5 minutes |
+| `DELETE` | `/api/claims/{id}/attachments/{attachmentId}` | Claim owner | Remove a document and its file while the claim is `SUBMITTED` |
 | `GET` | `/api/ping` | Public | Liveness check |
 
 Every error uses the standard problem format (RFC 9457), with per-field messages for validation errors. That includes the `401` and `403` that Spring Security sends before a request reaches a controller, so clients handle one error format.
@@ -140,7 +143,7 @@ SUBMITTED ──start review──▶ IN_REVIEW ──approve──▶ APPROVED
                                      └──reject───▶ REJECTED   (reason required)
 ```
 
-Only adjusters move claims, and approved or rejected claims are final. Every change is stored as an event (who, when, from, to and an optional note), and customers see the whole history, including the reason for a rejection.
+Only adjusters move claims, and approved or rejected claims are final. Until review starts, the claim is still the customer's: they can edit it, remove documents, or delete it outright, since there's no decision to keep a record of. Once an adjuster starts the review, it's locked, so nothing changes under the adjuster; a customer's edit or delete that races the adjuster's "Start review" fails with a 409 thanks to the version check. Every change is stored as an event (who, when, from, to and an optional note), and customers see the whole history, including the reason for a rejection.
 
 ## Document uploads
 

@@ -1,9 +1,12 @@
 package com.kaungshanoo.claimdesk.claim;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -15,6 +18,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -138,5 +142,105 @@ class ClaimWorkflowIntegrationTests extends ApiTestSupport {
 
         assertThatThrownBy(() -> claims.saveAndFlush(stale))
                 .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+    }
+
+    static final String CORRECTED = """
+            {"type": "TRAVEL", "incidentDate": "%s", "amountClaimed": 710,
+             "description": "Checked bag lost on the connecting flight to Lisbon; airline report attached."}
+            """.formatted(LocalDate.now().minusDays(6));
+
+    ResultActions edit(String token, String claimId, String json) throws Exception {
+        return mvc.perform(put("/api/claims/" + claimId).header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    ResultActions remove(String token, String claimId) throws Exception {
+        return mvc.perform(delete("/api/claims/" + claimId).header("Authorization", "Bearer " + token));
+    }
+
+    @Test
+    void theCustomerCanEditTheirClaimBeforeReviewStarts() throws Exception {
+        String id = newClaim();
+        detail(customer, id).andExpect(jsonPath("$.editable").value(true));
+        detail(adjuster, id).andExpect(jsonPath("$.editable").value(false));
+
+        edit(customer, id, CORRECTED)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amountClaimed").value(710))
+                .andExpect(jsonPath("$.incidentDate").value(LocalDate.now().minusDays(6).toString()))
+                .andExpect(jsonPath("$.description").value(
+                        "Checked bag lost on the connecting flight to Lisbon; airline report attached."))
+                .andExpect(jsonPath("$.status").value("SUBMITTED"))
+                .andExpect(jsonPath("$.editable").value(true));
+        detail(adjuster, id).andExpect(jsonPath("$.amountClaimed").value(710));
+    }
+
+    @Test
+    void editsAreValidatedLikeNewClaims() throws Exception {
+        String id = newClaim();
+
+        edit(customer, id, """
+                {"type": "TRAVEL", "incidentDate": "%s", "amountClaimed": 0, "description": "Too short"}
+                """.formatted(LocalDate.now()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.amountClaimed").value("must be greater than 0"))
+                .andExpect(jsonPath("$.errors.description").exists());
+    }
+
+    @Test
+    void onceReviewStartsTheCustomerCanNeitherEditNorDelete() throws Exception {
+        String id = newClaim();
+        move(adjuster, id, "IN_REVIEW", null).andExpect(status().isOk());
+
+        detail(customer, id).andExpect(jsonPath("$.editable").value(false));
+        edit(customer, id, CORRECTED)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "A claim can be edited only before review starts, and this claim is in review"));
+        remove(customer, id)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "A claim can be deleted only before review starts, and this claim is in review"));
+        detail(customer, id).andExpect(jsonPath("$.amountClaimed").value(620.50));
+    }
+
+    @Test
+    void onlyTheClaimsCustomerCanEditOrDeleteIt() throws Exception {
+        String id = newClaim();
+        String stranger = newCustomerToken();
+
+        // Another customer's claim looks missing; adjusters review claims but don't change them
+        edit(stranger, id, CORRECTED).andExpect(status().isNotFound());
+        remove(stranger, id).andExpect(status().isNotFound());
+        edit(adjuster, id, CORRECTED).andExpect(status().isForbidden());
+        remove(adjuster, id).andExpect(status().isForbidden());
+        detail(customer, id).andExpect(status().isOk());
+    }
+
+    @Test
+    void theCustomerCanDeleteTheirClaimBeforeReviewStarts() throws Exception {
+        String id = newClaim();
+
+        remove(customer, id).andExpect(status().isNoContent());
+
+        detail(customer, id).andExpect(status().isNotFound());
+        detail(adjuster, id).andExpect(status().isNotFound());
+        assertThat(claims.findById(UUID.fromString(id))).isEmpty();
+    }
+
+    @Test
+    void deletingAStaleCopyOfAClaimIsRefused() throws Exception {
+        String id = newClaim();
+        // The customer's delete loads the claim (version 0)...
+        Claim stale = claims.findById(UUID.fromString(id)).orElseThrow();
+        // ...meanwhile an adjuster starts the review (version 1)
+        move(adjuster, id, "IN_REVIEW", null).andExpect(status().isOk());
+
+        assertThatThrownBy(() -> {
+                    claims.delete(stale);
+                    claims.flush();
+                })
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+        detail(adjuster, id).andExpect(jsonPath("$.status").value("IN_REVIEW"));
     }
 }

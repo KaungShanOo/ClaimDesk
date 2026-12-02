@@ -33,6 +33,7 @@ public class ClaimService {
     private final UserRepository users;
     private final ClaimEmails emails;
     private final Thumbnails thumbnails;
+    private final DeletedFiles deletedFiles;
     private final Clock clock;
 
     public ClaimService(
@@ -42,6 +43,7 @@ public class ClaimService {
             UserRepository users,
             ClaimEmails emails,
             Thumbnails thumbnails,
+            DeletedFiles deletedFiles,
             Clock clock) {
         this.claims = claims;
         this.events = events;
@@ -49,6 +51,7 @@ public class ClaimService {
         this.users = users;
         this.emails = emails;
         this.thumbnails = thumbnails;
+        this.deletedFiles = deletedFiles;
         this.clock = clock;
     }
 
@@ -113,6 +116,38 @@ public class ClaimService {
         return detail(user, claim);
     }
 
+    /** The customer corrects their claim before review starts. */
+    @Transactional
+    public ClaimDetailResponse update(CurrentUser user, UUID id, CreateClaimRequest request) {
+        Claim claim = findVisible(user, id);
+        claim.updateDetails(
+                request.type(),
+                request.incidentDate(),
+                request.description().trim(),
+                request.amountClaimed(),
+                clock.instant());
+        // Flush now so an adjuster starting the review at the same moment surfaces as a conflict here
+        claims.saveAndFlush(claim);
+        return detail(user, claim);
+    }
+
+    /**
+     * The customer deletes their claim before review starts: the claim, its history and its documents are gone
+     * for good. Nobody has reviewed it yet, so there's no decision to keep a record of.
+     */
+    @Transactional
+    public void delete(CurrentUser user, UUID id) {
+        Claim claim = findVisible(user, id);
+        claim.requireCustomerCanChange("A claim can be deleted");
+        var documents = attachments.findByClaimId(claim.getId());
+        attachments.deleteAll(documents);
+        events.deleteByClaimId(claim.getId());
+        // Checks the version: if an adjuster started the review meanwhile, this fails and nothing is deleted
+        claims.delete(claim);
+        claims.flush();
+        deletedFiles.afterCommit(documents);
+    }
+
     /** The claim if this user may see it: customers only their own, adjusters any. Package-wide for attachments. */
     Claim findVisible(CurrentUser user, UUID id) {
         return claims.findWithCustomerById(id)
@@ -128,8 +163,11 @@ public class ClaimService {
                 .stream()
                 .map(thumbnails::describe)
                 .toList();
-        var next = user.role() == Role.ADJUSTER ? claim.getStatus().next() : Set.<ClaimStatus>of();
-        return new ClaimDetailResponse(ClaimResponse.from(claim), history, documents, next);
+        boolean adjuster = user.role() == Role.ADJUSTER;
+        var next = adjuster ? claim.getStatus().next() : Set.<ClaimStatus>of();
+        // Customers only ever load their own claims, so "not an adjuster" means "this claim's customer"
+        boolean editable = !adjuster && claim.getStatus().customerCanChange();
+        return new ClaimDetailResponse(ClaimResponse.from(claim), history, documents, next, editable);
     }
 
     String nextReference() {

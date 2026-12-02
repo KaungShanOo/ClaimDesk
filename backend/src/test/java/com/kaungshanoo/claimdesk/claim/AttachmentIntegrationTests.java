@@ -3,6 +3,7 @@ package com.kaungshanoo.claimdesk.claim;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -233,5 +234,85 @@ class AttachmentIntegrationTests extends ApiTestSupport {
         complete(customer, upload("receipt.pdf", "application/pdf", PDF))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.thumbnailUrl").value(nullValue()));
+    }
+
+    ResultActions removeDocument(String token, String attachmentId) throws Exception {
+        return mvc.perform(delete("/api/claims/" + claimId + "/attachments/" + attachmentId)
+                .header("Authorization", "Bearer " + token));
+    }
+
+    boolean stored(String key) {
+        return !s3.listObjectsV2(r -> r.bucket(storage.bucket()).prefix(key)).contents().isEmpty();
+    }
+
+    String storedPhotoWithPreview() throws Exception {
+        String id = upload("kitchen.png", "image/png", PNG);
+        complete(customer, id).andExpect(status().isOk());
+        s3.putObject(r -> r.bucket(storage.bucket()).key(previewKey(id)), RequestBody.fromBytes(new byte[] {1}));
+        return id;
+    }
+
+    String previewKey(String attachmentId) {
+        return "thumbnails/claims/" + claimId + "/" + attachmentId + ".jpg";
+    }
+
+    @Test
+    void theCustomerRemovesADocumentAndItsFileBeforeReviewStarts() throws Exception {
+        newClaim();
+        String id = storedPhotoWithPreview();
+        String keep = upload("receipt.pdf", "application/pdf", PDF);
+        complete(customer, keep).andExpect(status().isOk());
+
+        removeDocument(customer, id).andExpect(status().isNoContent());
+
+        getAs(customer, "/api/claims/" + claimId)
+                .andExpect(jsonPath("$.documents.length()").value(1))
+                .andExpect(jsonPath("$.documents[0].id").value(keep));
+        getAs(customer, "/api/claims/" + claimId + "/attachments/" + id + "/download")
+                .andExpect(status().isNotFound());
+        assertThat(stored("claims/" + claimId + "/" + id)).isFalse();
+        assertThat(stored(previewKey(id))).isFalse();
+        assertThat(stored("claims/" + claimId + "/" + keep)).isTrue();
+    }
+
+    @Test
+    void documentsStayOnceReviewStarts() throws Exception {
+        newClaim();
+        String id = upload("receipt.pdf", "application/pdf", PDF);
+        complete(customer, id).andExpect(status().isOk());
+        postJson("/api/claims/" + claimId + "/transitions", "{\"status\": \"IN_REVIEW\"}", adjusterToken())
+                .andExpect(status().isOk());
+
+        removeDocument(customer, id)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "Documents can be removed only before review starts, and this claim is in review"));
+        assertThat(stored("claims/" + claimId + "/" + id)).isTrue();
+    }
+
+    @Test
+    void onlyTheClaimsCustomerCanRemoveItsDocuments() throws Exception {
+        newClaim();
+        String id = upload("receipt.pdf", "application/pdf", PDF);
+        complete(customer, id).andExpect(status().isOk());
+
+        removeDocument(newCustomerToken(), id).andExpect(status().isNotFound());
+        removeDocument(adjusterToken(), id).andExpect(status().isForbidden());
+        getAs(customer, "/api/claims/" + claimId).andExpect(jsonPath("$.documents.length()").value(1));
+    }
+
+    @Test
+    void deletingAClaimDeletesEveryFileItHad() throws Exception {
+        newClaim();
+        String photo = storedPhotoWithPreview();
+        // An upload the customer started but never finished
+        upload("half.pdf", "application/pdf", PDF);
+
+        mvc.perform(delete("/api/claims/" + claimId).header("Authorization", "Bearer " + customer))
+                .andExpect(status().isNoContent());
+
+        // Nothing left under the claim's folder, finished or not, and no preview
+        assertThat(stored("claims/" + claimId + "/")).isFalse();
+        assertThat(stored(previewKey(photo))).isFalse();
     }
 }

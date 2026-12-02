@@ -153,4 +153,61 @@ describe('ClaimDocuments', () => {
       expect(wrapper.get('[data-test="file-icon"]').text()).toBe('JPEG')
     })
   })
+
+  describe('removing', () => {
+    const receipt: Attachment = {
+      id: 'a1',
+      fileName: 'receipt.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 2048,
+      uploadedBy: 'Ana',
+      uploadedAt: '2026-12-01T10:00:00Z',
+      thumbnailUrl: null,
+    }
+    const mountWith = (canRemove: boolean) =>
+      mount(ClaimDocuments, {
+        props: { claimId: 'c1', documents: [receipt], canUpload: true, canRemove },
+      })
+
+    it('is only offered while the customer may still change the claim', () => {
+      expect(mountWith(false).find('[data-test="remove"]').exists()).toBe(false)
+      expect(mountWith(true).find('[data-test="remove"]').exists()).toBe(true)
+    })
+
+    it('asks first, then removes the document', async () => {
+      const fetch = fetchSequence({ status: 204 })
+      vi.stubGlobal('fetch', fetch)
+      const wrapper = mountWith(true)
+
+      await wrapper.get('[data-test="remove"]').trigger('click')
+      expect(fetch).not.toHaveBeenCalled()
+      await wrapper.get('[data-test="confirm-remove"]').trigger('click')
+      await flushPromises()
+
+      expect(fetch.mock.calls[0]![0]).toBe('/api/claims/c1/attachments/a1')
+      expect(fetch.mock.calls[0]![1]).toMatchObject({ method: 'DELETE' })
+      expect(wrapper.emitted('removed')?.[0]).toEqual(['a1'])
+    })
+
+    it("shows the server's reason when it can't be removed", async () => {
+      vi.stubGlobal(
+        'fetch',
+        fetchSequence({
+          status: 409,
+          body: {
+            detail:
+              'Documents can be removed only before review starts, and this claim is in review',
+          },
+        }),
+      )
+      const wrapper = mountWith(true)
+
+      await wrapper.get('[data-test="remove"]').trigger('click')
+      await wrapper.get('[data-test="confirm-remove"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.get('[data-test="doc-error"]').text()).toContain('this claim is in review')
+      expect(wrapper.emitted('removed')).toBeUndefined()
+    })
+  })
 })

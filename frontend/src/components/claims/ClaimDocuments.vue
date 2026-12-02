@@ -39,13 +39,45 @@
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          class="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-sky-500"
-          @click="download(doc)"
-        >
-          Download
-        </button>
+        <div v-if="confirmingRemove === doc.id" class="flex shrink-0 items-center gap-2">
+          <span class="text-sm text-slate-600">Remove?</span>
+          <button
+            type="button"
+            data-test="confirm-remove"
+            :disabled="removing"
+            class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+            @click="remove(doc)"
+          >
+            {{ removing ? 'Removing…' : 'Remove' }}
+          </button>
+          <button
+            type="button"
+            :disabled="removing"
+            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-sky-500"
+            @click="confirmingRemove = null"
+          >
+            Cancel
+          </button>
+        </div>
+        <div v-else class="flex shrink-0 gap-2">
+          <button
+            type="button"
+            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-sky-500"
+            @click="download(doc)"
+          >
+            Download
+          </button>
+          <button
+            v-if="canRemove"
+            type="button"
+            data-test="remove"
+            :aria-label="`Remove ${doc.fileName}`"
+            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-red-600 hover:border-red-500"
+            @click="confirmingRemove = doc.id"
+          >
+            Remove
+          </button>
+        </div>
       </li>
     </ul>
     <p v-else class="mt-3 text-sm text-slate-500">No documents yet.</p>
@@ -75,7 +107,9 @@
       </ul>
     </div>
 
-    <p v-if="downloadError" class="mt-3 text-sm text-red-600" role="alert">{{ downloadError }}</p>
+    <p v-if="downloadError" class="mt-3 text-sm text-red-600" role="alert" data-test="doc-error">
+      {{ downloadError }}
+    </p>
   </section>
 </template>
 
@@ -84,6 +118,7 @@ import { onBeforeUnmount, reactive, ref } from 'vue'
 import {
   ALLOWED_FILE_TYPES,
   MAX_FILE_BYTES,
+  deleteDocument,
   getDownloadLink,
   uploadDocument,
   type Attachment,
@@ -91,8 +126,14 @@ import {
 import { ApiError } from '@/api/http'
 import { formatBytes, formatDate } from '@/utils/format'
 
-const props = defineProps<{ claimId: string; documents: Attachment[]; canUpload: boolean }>()
-const emit = defineEmits<{ uploaded: [document: Attachment] }>()
+const props = defineProps<{
+  claimId: string
+  documents: Attachment[]
+  canUpload: boolean
+  /** Whether the customer may still remove documents: only before review starts */
+  canRemove?: boolean
+}>()
+const emit = defineEmits<{ uploaded: [document: Attachment]; removed: [id: string] }>()
 
 interface UploadState {
   key: number
@@ -155,6 +196,23 @@ async function onFiles(event: Event) {
     } catch (e) {
       entry.error = e instanceof ApiError ? e.message : 'upload failed'
     }
+  }
+}
+
+const confirmingRemove = ref<string | null>(null)
+const removing = ref(false)
+
+async function remove(doc: Attachment) {
+  downloadError.value = ''
+  removing.value = true
+  try {
+    await deleteDocument(props.claimId, doc.id)
+    emit('removed', doc.id)
+  } catch (e) {
+    downloadError.value = e instanceof ApiError ? e.message : 'Could not remove this document.'
+  } finally {
+    removing.value = false
+    confirmingRemove.value = null
   }
 }
 

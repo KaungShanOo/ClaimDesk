@@ -50,12 +50,16 @@
         @updated="claim = $event"
       />
 
+      <CustomerClaimActions v-if="claim.editable" class="mt-6" :claim="claim" />
+
       <ClaimDocuments
         class="mt-8"
         :claim-id="claim.id"
         :documents="claim.documents"
         :can-upload="canUpload"
+        :can-remove="claim.editable"
         @uploaded="claim.documents.push($event)"
+        @removed="(id) => (claim!.documents = claim!.documents.filter((d) => d.id !== id))"
       />
 
       <section class="mt-8">
@@ -73,6 +77,7 @@ import ClaimActions from '@/components/claims/ClaimActions.vue'
 import ClaimDocuments from '@/components/claims/ClaimDocuments.vue'
 import ClaimHistory from '@/components/claims/ClaimHistory.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
+import CustomerClaimActions from '@/components/claims/CustomerClaimActions.vue'
 import { CLAIM_TYPES, getClaim, type ClaimDetail } from '@/api/claims'
 import { ApiError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'

@@ -53,11 +53,15 @@ export interface Attachment {
   thumbnailUrl: string | null
 }
 
-/** A claim with its history and the statuses the viewer may move it to (empty for customers). */
+/**
+ * A claim with its history and what the viewer may do with it: the statuses they may move it to (empty for
+ * customers), and whether they may edit or delete it and remove its documents (its customer, before review starts).
+ */
 export interface ClaimDetail extends Claim {
   history: ClaimEvent[]
   documents: Attachment[]
   nextStatuses: ClaimStatus[]
+  editable: boolean
 }
 
 export interface Page<T> {
@@ -104,17 +108,32 @@ export const moveClaim = (id: string, status: ClaimStatus, note: string) =>
     body: { status, note: note.trim() || null },
   })
 
+// Send exactly what was typed; the server validates and explains any problem
+const claimBody = (claim: NewClaim) => ({
+  type: claim.type || null,
+  incidentDate: claim.incidentDate || null,
+  amountClaimed: claim.amountClaimed === '' ? null : Number(claim.amountClaimed),
+  description: claim.description,
+})
+
 export const createClaim = (claim: NewClaim) =>
-  api<Claim>('/claims', {
-    method: 'POST',
-    // Send exactly what was typed; the server validates and explains any problem
-    body: {
-      type: claim.type || null,
-      incidentDate: claim.incidentDate || null,
-      amountClaimed: claim.amountClaimed === '' ? null : Number(claim.amountClaimed),
-      description: claim.description,
-    },
-  })
+  api<Claim>('/claims', { method: 'POST', body: claimBody(claim) })
+
+/** The customer corrects their claim; only before review starts. */
+export const updateClaim = (id: string, claim: NewClaim) =>
+  api<ClaimDetail>(`/claims/${encodeURIComponent(id)}`, { method: 'PUT', body: claimBody(claim) })
+
+/** The customer deletes their claim, its history and documents; only before review starts. */
+export const deleteClaim = (id: string) =>
+  api<void>(`/claims/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+/** The claim's details as the form edits them. */
+export const claimForm = (claim: Claim): NewClaim => ({
+  type: claim.type,
+  incidentDate: claim.incidentDate,
+  amountClaimed: String(claim.amountClaimed),
+  description: claim.description,
+})
 
 export const ALLOWED_FILE_TYPES: Record<string, string> = {
   'application/pdf': 'PDF',
@@ -148,6 +167,13 @@ export async function uploadDocument(claimId: string, file: File): Promise<Attac
   if (!res.ok) throw new ApiError(res.status, 'Storage refused the upload. Please try again.')
   return api<Attachment>(`${base}/${ticket.attachmentId}/complete`, { method: 'POST' })
 }
+
+/** The customer removes a document; only before review starts. */
+export const deleteDocument = (claimId: string, attachmentId: string) =>
+  api<void>(
+    `/claims/${encodeURIComponent(claimId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    { method: 'DELETE' },
+  )
 
 export const getDownloadLink = (claimId: string, attachmentId: string) =>
   api<{ url: string }>(

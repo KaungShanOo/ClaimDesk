@@ -147,6 +147,24 @@ public class Claim {
         return event;
     }
 
+    /** The customer corrects their claim. Only before review starts; see {@link ClaimStatus#customerCanChange}. */
+    void updateDetails(ClaimType type, LocalDate incidentDate, String description, BigDecimal amountClaimed, Instant at) {
+        requireCustomerCanChange("A claim can be edited");
+        this.type = type;
+        this.incidentDate = incidentDate;
+        this.description = description;
+        this.amountClaimed = amountClaimed;
+        this.updatedAt = at;
+    }
+
+    /** Throws unless the customer may still change this claim; {@code change} says what they tried to do. */
+    void requireCustomerCanChange(String change) {
+        if (!status.customerCanChange()) {
+            throw new ClaimWorkflowException(
+                    "%s only before review starts, and this claim is %s".formatted(change, label(status)));
+        }
+    }
+
     private static String label(ClaimStatus status) {
         return status.name().replace('_', ' ').toLowerCase(Locale.ROOT);
     }

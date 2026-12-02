@@ -45,6 +45,13 @@ const router = createRouter({
       meta: { requiresAuth: true, role: 'CUSTOMER' },
     },
     {
+      path: '/claims/:id/edit',
+      name: 'edit-claim',
+      component: () => import('../views/EditClaimView.vue'),
+      props: true,
+      meta: { requiresAuth: true, role: 'CUSTOMER' },
+    },
+    {
       path: '/claims/:id',
       name: 'claim',
       component: () => import('../views/ClaimDetailView.vue'),

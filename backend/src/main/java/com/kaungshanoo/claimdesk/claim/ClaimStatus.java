@@ -23,4 +23,12 @@ public enum ClaimStatus {
     public boolean canMoveTo(ClaimStatus target) {
         return next().contains(target);
     }
+
+    /**
+     * Whether the customer may still edit or delete the claim and remove its documents: only until an adjuster
+     * starts the review, so nothing an adjuster is looking at changes under them.
+     */
+    public boolean customerCanChange() {
+        return this == SUBMITTED;
+    }
 }
