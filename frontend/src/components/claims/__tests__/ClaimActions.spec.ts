@@ -4,7 +4,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import ClaimActions from '../ClaimActions.vue'
 import type { ClaimDetail, ClaimStatus } from '@/api/claims'
 
-function claimWith(status: ClaimStatus, nextStatuses: ClaimStatus[]): ClaimDetail {
+function claimWith(
+  status: ClaimStatus,
+  nextStatuses: ClaimStatus[],
+  extra: Partial<ClaimDetail> = {},
+): ClaimDetail {
   return {
     id: 'c1',
     reference: 'CLM-000001',
@@ -14,11 +18,15 @@ function claimWith(status: ClaimStatus, nextStatuses: ClaimStatus[]): ClaimDetai
     description: 'Rear-ended at a red light on the way to work.',
     amountClaimed: 1450,
     customer: { id: 'u1', fullName: 'Ana Lee', email: 'ana@example.com' },
+    reviewer: null,
     createdAt: '2026-11-29T10:00:00Z',
     updatedAt: '2026-11-29T10:00:00Z',
     history: [],
     documents: [],
     nextStatuses,
+    canTakeOver: false,
+    editable: false,
+    ...extra,
   }
 }
 
@@ -91,5 +99,31 @@ describe('ClaimActions', () => {
     expect(wrapper.get('[data-test="action-error"]').text()).toBe(
       "A claim that is approved can't be moved to rejected",
     )
+  })
+
+  it("shows who is reviewing another adjuster's claim and lets them take it over", async () => {
+    const reviewing = claimWith('IN_REVIEW', [], {
+      reviewer: { id: 'a1', fullName: 'Kim Park' },
+      canTakeOver: true,
+    })
+    const taken = claimWith('IN_REVIEW', ['APPROVED', 'REJECTED'], {
+      reviewer: { id: 'a2', fullName: 'Sam Lee' },
+    })
+    const fetch = respond(200, taken)
+    vi.stubGlobal('fetch', fetch)
+    const wrapper = mount(ClaimActions, { props: { claim: reviewing } })
+
+    expect(wrapper.get('[data-test="reviewed-by"]').text()).toContain(
+      'Kim Park is reviewing this claim',
+    )
+    expect(wrapper.find('[data-test="approve"]').exists()).toBe(false)
+
+    await wrapper.get('[data-test="take-over"]').trigger('click')
+    await flushPromises()
+
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/claims/c1/take-over')
+    expect(init.method).toBe('POST')
+    expect(wrapper.emitted('updated')?.[0]).toEqual([taken])
   })
 })

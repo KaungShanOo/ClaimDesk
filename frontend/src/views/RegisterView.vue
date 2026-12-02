@@ -1,7 +1,9 @@
 <template>
   <div class="mx-auto max-w-sm">
     <h1 class="text-2xl font-bold">Create an account</h1>
-    <p class="mt-2 text-sm text-slate-600">Sign up to submit and track your insurance claims.</p>
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+      Sign up to submit and track your insurance claims.
+    </p>
     <form class="mt-6 space-y-4" @submit.prevent="submit">
       <TextField
         v-model="fullName"
@@ -23,7 +25,7 @@
         autocomplete="new-password"
         :error="fieldErrors.password"
       />
-      <p v-if="error" class="text-sm text-red-600" role="alert">{{ error }}</p>
+      <p v-if="error" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ error }}</p>
       <button
         type="submit"
         :disabled="busy"
@@ -32,9 +34,11 @@
         {{ busy ? 'Creating account…' : 'Sign up' }}
       </button>
     </form>
-    <p class="mt-6 text-sm text-slate-600">
+    <p class="mt-6 text-sm text-slate-600 dark:text-slate-400">
       Already have an account?
-      <RouterLink to="/login" class="font-medium text-sky-600 hover:underline">Log in</RouterLink>
+      <RouterLink to="/login" class="font-medium text-sky-600 dark:text-sky-400 hover:underline"
+        >Log in</RouterLink
+      >
     </p>
   </div>
 </template>

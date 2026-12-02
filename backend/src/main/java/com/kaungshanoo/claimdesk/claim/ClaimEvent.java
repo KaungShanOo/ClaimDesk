@@ -15,7 +15,10 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** One entry in a claim's history: a status change, who made it, and why. Never changed once written. */
+/**
+ * One entry in a claim's history: a status change, a take-over, an edit or a new document, who made it, and a note
+ * (why, what changed, or which file). Never changed once written.
+ */
 @Entity
 @Table(name = "claim_events")
 public class ClaimEvent {
@@ -23,6 +26,10 @@ public class ClaimEvent {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ClaimEventKind kind;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "claim_id")
@@ -50,7 +57,10 @@ public class ClaimEvent {
         // for JPA
     }
 
-    ClaimEvent(Claim claim, ClaimStatus fromStatus, ClaimStatus toStatus, String note, User actor, Instant at) {
+    ClaimEvent(
+            ClaimEventKind kind, Claim claim, ClaimStatus fromStatus, ClaimStatus toStatus, String note, User actor,
+            Instant at) {
+        this.kind = kind;
         this.claim = claim;
         this.fromStatus = fromStatus;
         this.toStatus = toStatus;
@@ -63,12 +73,21 @@ public class ClaimEvent {
         return id;
     }
 
+    public ClaimEventKind getKind() {
+        return kind;
+    }
+
     public ClaimStatus getFromStatus() {
         return fromStatus;
     }
 
     public ClaimStatus getToStatus() {
         return toStatus;
+    }
+
+    /** An adjuster taking over a review from another. Internal, so customers don't see it. */
+    public boolean isTakeOver() {
+        return kind == ClaimEventKind.TAKEN_OVER;
     }
 
     public String getNote() {

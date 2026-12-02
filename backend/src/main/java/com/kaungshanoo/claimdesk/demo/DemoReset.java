@@ -41,8 +41,9 @@ public class DemoReset {
             jdbc.update("DELETE FROM attachments");
             jdbc.update("DELETE FROM claim_events");
             jdbc.update("DELETE FROM claims");
-            jdbc.update("DELETE FROM users WHERE email NOT IN (?, ?)",
-                    DemoDataSeeder.CUSTOMER_EMAIL, DemoDataSeeder.ADJUSTER_EMAIL);
+            jdbc.update("DELETE FROM users WHERE email NOT IN (?, ?, ?)",
+                    DemoDataSeeder.CUSTOMER_EMAIL, DemoDataSeeder.ADJUSTER_EMAIL,
+                    DemoDataSeeder.SECOND_ADJUSTER_EMAIL);
             // So the sample claims are CLM-000001 to CLM-000005 again
             jdbc.execute("ALTER SEQUENCE claim_reference_seq RESTART WITH 1");
         });

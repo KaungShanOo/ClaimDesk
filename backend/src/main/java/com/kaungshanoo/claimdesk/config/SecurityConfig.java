@@ -1,6 +1,7 @@
 package com.kaungshanoo.claimdesk.config;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -20,6 +21,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -32,8 +34,20 @@ import tools.jackson.databind.json.JsonMapper;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper json) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JsonMapper json,
+            Clock clock,
+            @Value("${app.rate-limit.requests-per-minute}") int requestsPerMinute)
+            throws Exception {
         var problems = new SecurityProblemResponses(json);
+        if (requestsPerMinute > 0) {
+            // Built here rather than as a bean: Spring Boot would also register a Filter bean on its own, outside
+            // the security chain, where it would run before the user is known
+            http.addFilterAfter(
+                    new RateLimitFilter(new RateLimiter(requestsPerMinute, clock), problems),
+                    BearerTokenAuthenticationFilter.class);
+        }
         return http
                 // The login cookie is guarded against CSRF by SameSite=Strict and BearerOrCookieTokenResolver's
                 // header check, so Spring's session-based CSRF tokens aren't used

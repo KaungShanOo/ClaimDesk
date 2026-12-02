@@ -3,6 +3,7 @@ package com.kaungshanoo.claimdesk.claim;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -92,7 +93,11 @@ class AttachmentIntegrationTests extends ApiTestSupport {
 
         getAs(adjusterToken(), "/api/claims/" + claimId)
                 .andExpect(jsonPath("$.documents.length()").value(1))
-                .andExpect(jsonPath("$.documents[0].uploadedBy").value("Test User"));
+                .andExpect(jsonPath("$.documents[0].uploadedBy").value("Test User"))
+                .andExpect(jsonPath("$.history.length()").value(2))
+                .andExpect(jsonPath("$.history[1].kind").value("DOCUMENT_ADDED"))
+                .andExpect(jsonPath("$.history[1].note").value("plumber-invoice.pdf"))
+                .andExpect(jsonPath("$.history[1].actor.fullName").value("Test User"));
 
         String link = getAs(adjusterToken(), "/api/claims/" + claimId + "/attachments/" + id + "/download")
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -113,7 +118,9 @@ class AttachmentIntegrationTests extends ApiTestSupport {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("This file isn't a real PDF, so it was removed"));
 
-        getAs(customer, "/api/claims/" + claimId).andExpect(jsonPath("$.documents.length()").value(0));
+        getAs(customer, "/api/claims/" + claimId)
+                .andExpect(jsonPath("$.documents.length()").value(0))
+                .andExpect(jsonPath("$.history.length()").value(1));
         getAs(customer, "/api/claims/" + claimId + "/attachments/" + id + "/download")
                 .andExpect(status().isNotFound());
     }
@@ -233,5 +240,90 @@ class AttachmentIntegrationTests extends ApiTestSupport {
         complete(customer, upload("receipt.pdf", "application/pdf", PDF))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.thumbnailUrl").value(nullValue()));
+    }
+
+    ResultActions removeDocument(String token, String attachmentId) throws Exception {
+        return mvc.perform(delete("/api/claims/" + claimId + "/attachments/" + attachmentId)
+                .header("Authorization", "Bearer " + token));
+    }
+
+    boolean stored(String key) {
+        return !s3.listObjectsV2(r -> r.bucket(storage.bucket()).prefix(key)).contents().isEmpty();
+    }
+
+    String storedPhotoWithPreview() throws Exception {
+        String id = upload("kitchen.png", "image/png", PNG);
+        complete(customer, id).andExpect(status().isOk());
+        s3.putObject(r -> r.bucket(storage.bucket()).key(previewKey(id)), RequestBody.fromBytes(new byte[] {1}));
+        return id;
+    }
+
+    String previewKey(String attachmentId) {
+        return "thumbnails/claims/" + claimId + "/" + attachmentId + ".jpg";
+    }
+
+    @Test
+    void theCustomerRemovesADocumentAndItsFileBeforeReviewStarts() throws Exception {
+        newClaim();
+        String id = storedPhotoWithPreview();
+        String keep = upload("receipt.pdf", "application/pdf", PDF);
+        complete(customer, keep).andExpect(status().isOk());
+
+        removeDocument(customer, id).andExpect(status().isNoContent());
+
+        getAs(customer, "/api/claims/" + claimId)
+                .andExpect(jsonPath("$.documents.length()").value(1))
+                .andExpect(jsonPath("$.documents[0].id").value(keep))
+                // Submitted, two documents added, one removed
+                .andExpect(jsonPath("$.history.length()").value(4))
+                .andExpect(jsonPath("$.history[3].kind").value("DOCUMENT_REMOVED"))
+                .andExpect(jsonPath("$.history[3].note").value("kitchen.png"))
+                .andExpect(jsonPath("$.history[3].actor.role").value("CUSTOMER"));
+        getAs(customer, "/api/claims/" + claimId + "/attachments/" + id + "/download")
+                .andExpect(status().isNotFound());
+        assertThat(stored("claims/" + claimId + "/" + id)).isFalse();
+        assertThat(stored(previewKey(id))).isFalse();
+        assertThat(stored("claims/" + claimId + "/" + keep)).isTrue();
+    }
+
+    @Test
+    void documentsStayOnceReviewStarts() throws Exception {
+        newClaim();
+        String id = upload("receipt.pdf", "application/pdf", PDF);
+        complete(customer, id).andExpect(status().isOk());
+        postJson("/api/claims/" + claimId + "/transitions", "{\"status\": \"IN_REVIEW\"}", adjusterToken())
+                .andExpect(status().isOk());
+
+        removeDocument(customer, id)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "Documents can be removed only before review starts, and this claim is in review"));
+        assertThat(stored("claims/" + claimId + "/" + id)).isTrue();
+    }
+
+    @Test
+    void onlyTheClaimsCustomerCanRemoveItsDocuments() throws Exception {
+        newClaim();
+        String id = upload("receipt.pdf", "application/pdf", PDF);
+        complete(customer, id).andExpect(status().isOk());
+
+        removeDocument(newCustomerToken(), id).andExpect(status().isNotFound());
+        removeDocument(adjusterToken(), id).andExpect(status().isForbidden());
+        getAs(customer, "/api/claims/" + claimId).andExpect(jsonPath("$.documents.length()").value(1));
+    }
+
+    @Test
+    void deletingAClaimDeletesEveryFileItHad() throws Exception {
+        newClaim();
+        String photo = storedPhotoWithPreview();
+        // An upload the customer started but never finished
+        upload("half.pdf", "application/pdf", PDF);
+
+        mvc.perform(delete("/api/claims/" + claimId).header("Authorization", "Bearer " + customer))
+                .andExpect(status().isNoContent());
+
+        // Nothing left under the claim's folder, finished or not, and no preview
+        assertThat(stored("claims/" + claimId + "/")).isFalse();
+        assertThat(stored(previewKey(photo))).isFalse();
     }
 }

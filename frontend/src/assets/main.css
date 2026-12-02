@@ -1,1 +1,29 @@
 @import 'tailwindcss';
+
+/* Night mode is switched by a `dark` class on <html> (see composables/useTheme.ts), not only by the system setting */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  /* Page background past the app's edges (overscroll), and native controls (date pickers, scrollbars) to match */
+  html {
+    background-color: var(--color-slate-50);
+  }
+  html.dark {
+    background-color: var(--color-slate-950);
+    color-scheme: dark;
+  }
+}
+
+@layer base {
+  /*
+   * Dropdowns: the browser's own arrow sits against the right border and padding can't move it, so draw our
+   * own chevron, inset like the text. Each select adds right padding (pr-10) so text never runs under it.
+   */
+  select:not([multiple]) {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+    background-size: 1.25rem 1.25rem;
+  }
+}

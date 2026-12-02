@@ -1,6 +1,8 @@
 <template>
   <section v-if="auth.user">
-    <p class="text-sm font-medium text-sky-600">{{ auth.isAdjuster ? 'Adjuster' : 'Customer' }}</p>
+    <p class="text-sm font-medium text-sky-600 dark:text-sky-400">
+      {{ auth.isAdjuster ? 'Adjuster' : 'Customer' }}
+    </p>
     <h1 class="mt-1 text-2xl font-bold">Welcome, {{ auth.user.fullName }}</h1>
     <div class="mt-8">
       <AdjusterQueue v-if="auth.isAdjuster" />

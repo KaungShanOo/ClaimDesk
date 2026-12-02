@@ -24,7 +24,7 @@
   "paths" : {
     "/api/auth/login" : {
       "post" : {
-        "description" : "Returns a token that lasts one hour, for the `Authorization: Bearer` header, and sets it as an HttpOnly cookie for browsers. Demo accounts: `customer@demo.claimdesk.dev` and `adjuster@demo.claimdesk.dev`, password `demo-password`.",
+        "description" : "Returns a token that lasts one hour, for the `Authorization: Bearer` header, and sets it as an HttpOnly cookie for browsers. Demo accounts: `customer@demo.claimdesk.dev`, `adjuster@demo.claimdesk.dev` and `adjuster2@demo.claimdesk.dev`, password `demo-password`.",
         "operationId" : "login",
         "requestBody" : {
           "content" : {
@@ -206,6 +206,35 @@
             "type" : "string"
           }
         }, {
+          "description" : "Adjusters: only claims they're reviewing or have decided",
+          "in" : "query",
+          "name" : "mine",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "description" : "The column to sort by; ties are broken newest first",
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "SUBMITTED",
+            "enum" : [ "SUBMITTED", "REFERENCE", "CUSTOMER", "TYPE", "INCIDENT_DATE", "AMOUNT", "STATUS", "REVIEWER" ]
+          }
+        }, {
+          "description" : "`ASC` or `DESC`",
+          "in" : "query",
+          "name" : "direction",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "DESC",
+            "enum" : [ "ASC", "DESC" ]
+          }
+        }, {
           "description" : "Zero-based page number",
           "in" : "query",
           "name" : "page",
@@ -258,7 +287,7 @@
             "description" : "Missing or expired token"
           }
         },
-        "summary" : "List claims, newest first",
+        "summary" : "List claims, newest first unless sorted otherwise",
         "tags" : [ "Claims" ]
       },
       "post" : {
@@ -317,6 +346,46 @@
           }
         },
         "summary" : "Submit a claim",
+        "tags" : [ "Claims" ]
+      }
+    },
+    "/api/claims/summary" : {
+      "get" : {
+        "description" : "Adjusters only. How many claims are new (`SUBMITTED`) and in review, and how many new ones have waited longer than `waitingAlertDays` days for an adjuster.",
+        "operationId" : "summary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QueueSummary"
+                }
+              }
+            },
+            "description" : "Queue counts"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing or expired token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not an adjuster"
+          }
+        },
+        "summary" : "The adjuster queue at a glance",
         "tags" : [ "Claims" ]
       }
     },
@@ -406,6 +475,76 @@
           }
         },
         "summary" : "Get a signed upload link",
+        "tags" : [ "Documents" ]
+      }
+    },
+    "/api/claims/{claimId}/attachments/{attachmentId}" : {
+      "delete" : {
+        "description" : "The claim's customer only, while the claim is `SUBMITTED`. The file is deleted from storage.",
+        "operationId" : "delete_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "claimId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "attachmentId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Removed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing or expired token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not a customer"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No such claim or document"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Review has started"
+          }
+        },
+        "summary" : "Remove a document",
         "tags" : [ "Documents" ]
       }
     },
@@ -554,8 +693,68 @@
       }
     },
     "/api/claims/{id}" : {
+      "delete" : {
+        "description" : "The claim's customer only, while it's `SUBMITTED`. Deletes the claim, its history and its documents for good.",
+        "operationId" : "delete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing or expired token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not a customer"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No such claim, or it belongs to another customer"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Review has started, or an adjuster started it at the same moment"
+          }
+        },
+        "summary" : "Delete a claim",
+        "tags" : [ "Claims" ]
+      },
       "get" : {
-        "description" : "`nextStatuses` lists the statuses the viewer may move the claim to; it's always empty for customers.",
+        "description" : "`nextStatuses` lists the statuses the viewer may move the claim to; it's always empty for customers, and for adjusters other than the reviewer once review starts. `canTakeOver` says whether the viewer may take the review over.",
         "operationId" : "get",
         "parameters" : [ {
           "in" : "path",
@@ -600,11 +799,167 @@
         },
         "summary" : "One claim with its history and documents",
         "tags" : [ "Claims" ]
+      },
+      "put" : {
+        "description" : "The claim's customer only, while it's `SUBMITTED`: once review starts, it can't change.",
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateClaimRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimDetailResponse"
+                }
+              }
+            },
+            "description" : "The updated claim"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid fields"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing or expired token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not a customer"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No such claim, or it belongs to another customer"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Review has started, or an adjuster started it at the same moment"
+          }
+        },
+        "summary" : "Edit a claim",
+        "tags" : [ "Claims" ]
+      }
+    },
+    "/api/claims/{id}/take-over" : {
+      "post" : {
+        "description" : "Adjusters only. Makes the caller the reviewer of a claim in review, for example while its reviewer is away. Recorded in the claim's history; the customer isn't notified.",
+        "operationId" : "takeOver",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClaimDetailResponse"
+                }
+              }
+            },
+            "description" : "The updated claim"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing or expired token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not an adjuster"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No such claim"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The claim isn't in review, the caller already reviews it, or someone changed it at the same moment"
+          }
+        },
+        "summary" : "Take over a review",
+        "tags" : [ "Claims" ]
       }
     },
     "/api/claims/{id}/transitions" : {
       "post" : {
-        "description" : "Adjusters only. `SUBMITTED` → `IN_REVIEW` → `APPROVED` or `REJECTED`; a note is required to reject, and decided claims are final.",
+        "description" : "Adjusters only. `SUBMITTED` → `IN_REVIEW` → `APPROVED` or `REJECTED`; a note is required to reject, and decided claims are final. Starting the review makes the caller its reviewer, and only the reviewer may approve or reject it.",
         "operationId" : "transition",
         "parameters" : [ {
           "in" : "path",
@@ -684,7 +1039,7 @@
                 }
               }
             },
-            "description" : "The move isn't allowed from the current status, or someone changed the claim at the same moment"
+            "description" : "The move isn't allowed from the current status, another adjuster is reviewing the claim, or someone changed it at the same moment"
           }
         },
         "summary" : "Move a claim along the workflow",
@@ -780,6 +1135,9 @@
           "amountClaimed" : {
             "type" : "number"
           },
+          "canTakeOver" : {
+            "type" : "boolean"
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -795,6 +1153,9 @@
             "items" : {
               "$ref" : "#/components/schemas/AttachmentResponse"
             }
+          },
+          "editable" : {
+            "type" : "boolean"
           },
           "history" : {
             "type" : "array",
@@ -820,6 +1181,10 @@
           },
           "reference" : {
             "type" : "string"
+          },
+          "reviewer" : {
+            "$ref" : "#/components/schemas/ReviewerSummary",
+            "description" : "The adjuster reviewing the claim, or who decided it; null until review starts"
           },
           "status" : {
             "type" : "string",
@@ -853,8 +1218,14 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "kind" : {
+            "type" : "string",
+            "description" : "What happened. Only `STATUS_CHANGED` changes the status: the others keep it, so `fromStatus` and `toStatus` are both the status at the time",
+            "enum" : [ "STATUS_CHANGED", "TAKEN_OVER", "EDITED", "DOCUMENT_ADDED", "DOCUMENT_REMOVED" ]
+          },
           "note" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "A status change's reason, what an edit changed (one change per line), or the file name of a document added or removed"
           },
           "toStatus" : {
             "type" : "string",
@@ -888,6 +1259,10 @@
           },
           "reference" : {
             "type" : "string"
+          },
+          "reviewer" : {
+            "$ref" : "#/components/schemas/ReviewerSummary",
+            "description" : "The adjuster reviewing the claim, or who decided it; null until review starts"
           },
           "status" : {
             "type" : "string",
@@ -1031,6 +1406,27 @@
           }
         }
       },
+      "QueueSummary" : {
+        "type" : "object",
+        "properties" : {
+          "inReview" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "submitted" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "waitingAlertDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "waitingTooLong" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "RegisterRequest" : {
         "type" : "object",
         "properties" : {
@@ -1052,6 +1448,18 @@
           }
         },
         "required" : [ "email", "fullName", "password" ]
+      },
+      "ReviewerSummary" : {
+        "type" : "object",
+        "properties" : {
+          "fullName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
       },
       "TransitionRequest" : {
         "type" : "object",

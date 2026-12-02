@@ -54,8 +54,8 @@ public class AuthController {
     @Operation(
             summary = "Log in",
             description = "Returns a token that lasts one hour, for the `Authorization: Bearer` header, and sets "
-                    + "it as an HttpOnly cookie for browsers. Demo accounts: `customer@demo.claimdesk.dev` and "
-                    + "`adjuster@demo.claimdesk.dev`, password `demo-password`.")
+                    + "it as an HttpOnly cookie for browsers. Demo accounts: `customer@demo.claimdesk.dev`, "
+                    + "`adjuster@demo.claimdesk.dev` and `adjuster2@demo.claimdesk.dev`, password `demo-password`.")
     @SecurityRequirements
     @ApiResponse(responseCode = "200", description = "Logged in")
     @ApiResponse(responseCode = "400", description = "Invalid fields")

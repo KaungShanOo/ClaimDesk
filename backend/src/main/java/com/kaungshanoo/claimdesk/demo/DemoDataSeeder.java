@@ -14,7 +14,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /**
- * Creates one demo customer and one demo adjuster so visitors can try both sides of the app.
+ * Creates one demo customer and two demo adjusters so visitors can try both sides of the app, including handing a
+ * review from one adjuster to another.
  * Off by default; enable with DEMO_ENABLED=true. Adjusters can only be created this way.
  */
 @Component
@@ -23,6 +24,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     public static final String CUSTOMER_EMAIL = "customer@demo.claimdesk.dev";
     public static final String ADJUSTER_EMAIL = "adjuster@demo.claimdesk.dev";
+    public static final String SECOND_ADJUSTER_EMAIL = "adjuster2@demo.claimdesk.dev";
 
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
 
@@ -51,7 +53,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     public void seed() {
         User customer = seed(CUSTOMER_EMAIL, "Demo Customer", Role.CUSTOMER);
         User adjuster = seed(ADJUSTER_EMAIL, "Demo Adjuster", Role.ADJUSTER);
-        demoClaims.seedFor(customer, adjuster);
+        User secondAdjuster = seed(SECOND_ADJUSTER_EMAIL, "Demo Adjuster 2", Role.ADJUSTER);
+        demoClaims.seedFor(customer, adjuster, secondAdjuster);
     }
 
     private User seed(String email, String name, Role role) {

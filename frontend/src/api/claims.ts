@@ -26,14 +26,28 @@ export interface Claim {
   description: string
   amountClaimed: number
   customer: { id: string; fullName: string; email: string }
+  /** The adjuster reviewing the claim, or who decided it; null until review starts */
+  reviewer: { id: string; fullName: string } | null
   createdAt: string
   updatedAt: string
 }
 
+/**
+ * What a history entry records. Only STATUS_CHANGED changes the status; the others keep it, so fromStatus and
+ * toStatus are both the status at the time. Customers never see TAKEN_OVER.
+ */
+export type ClaimEventKind =
+  'STATUS_CHANGED' | 'TAKEN_OVER' | 'EDITED' | 'DOCUMENT_ADDED' | 'DOCUMENT_REMOVED'
+
 export interface ClaimEvent {
   id: string
+  kind: ClaimEventKind
   fromStatus: ClaimStatus | null
   toStatus: ClaimStatus
+  /**
+   * A status change's reason, what an edit changed (one change per line), or the file name of a document added
+   * or removed
+   */
   note: string | null
   actor: { fullName: string; role: 'CUSTOMER' | 'ADJUSTER' }
   at: string
@@ -53,11 +67,18 @@ export interface Attachment {
   thumbnailUrl: string | null
 }
 
-/** A claim with its history and the statuses the viewer may move it to (empty for customers). */
+/**
+ * A claim with its history and what the viewer may do with it: the statuses they may move it to (empty for
+ * customers, and for adjusters other than the reviewer once review starts), whether they may take the review over
+ * from another adjuster, and whether they may edit or delete it and remove its documents (its customer, before
+ * review starts).
+ */
 export interface ClaimDetail extends Claim {
   history: ClaimEvent[]
   documents: Attachment[]
   nextStatuses: ClaimStatus[]
+  canTakeOver: boolean
+  editable: boolean
 }
 
 export interface Page<T> {
@@ -68,10 +89,31 @@ export interface Page<T> {
   totalPages: number
 }
 
+/** The columns the claim list can be sorted by. SUBMITTED (newest first) is the server's default. */
+export type ClaimSortKey =
+  | 'SUBMITTED'
+  | 'REFERENCE'
+  | 'CUSTOMER'
+  | 'TYPE'
+  | 'INCIDENT_DATE'
+  | 'AMOUNT'
+  | 'STATUS'
+  | 'REVIEWER'
+export type SortDirection = 'ASC' | 'DESC'
+
+export interface ClaimSorting {
+  by: ClaimSortKey
+  direction: SortDirection
+}
+
 export interface ClaimFilters {
   status?: ClaimStatus
   type?: ClaimType
   search?: string
+  /** Adjusters: only claims they're reviewing or have decided */
+  mine?: boolean
+  /** Unset means newest first */
+  sort?: ClaimSorting
   page?: number
 }
 
@@ -88,6 +130,11 @@ export function claimQuery(filters: ClaimFilters, size = 20): string {
   if (filters.status) params.set('status', filters.status)
   if (filters.type) params.set('type', filters.type)
   if (filters.search?.trim()) params.set('search', filters.search.trim())
+  if (filters.mine) params.set('mine', 'true')
+  if (filters.sort) {
+    params.set('sort', filters.sort.by)
+    params.set('direction', filters.sort.direction)
+  }
   if (filters.page) params.set('page', String(filters.page))
   params.set('size', String(size))
   return params.toString()
@@ -95,6 +142,17 @@ export function claimQuery(filters: ClaimFilters, size = 20): string {
 
 export const listClaims = (filters: ClaimFilters = {}, size = 20) =>
   api<Page<Claim>>(`/claims?${claimQuery(filters, size)}`)
+
+/** The adjuster queue at a glance (adjusters only). */
+export interface QueueSummary {
+  submitted: number
+  inReview: number
+  /** New claims nobody has started reviewing for more than `waitingAlertDays` days */
+  waitingTooLong: number
+  waitingAlertDays: number
+}
+
+export const getQueueSummary = () => api<QueueSummary>('/claims/summary')
 
 export const getClaim = (id: string) => api<ClaimDetail>(`/claims/${encodeURIComponent(id)}`)
 
@@ -104,17 +162,36 @@ export const moveClaim = (id: string, status: ClaimStatus, note: string) =>
     body: { status, note: note.trim() || null },
   })
 
+/** Makes the signed-in adjuster the reviewer of a claim another adjuster is reviewing. */
+export const takeOverClaim = (id: string) =>
+  api<ClaimDetail>(`/claims/${encodeURIComponent(id)}/take-over`, { method: 'POST' })
+
+// Send exactly what was typed; the server validates and explains any problem
+const claimBody = (claim: NewClaim) => ({
+  type: claim.type || null,
+  incidentDate: claim.incidentDate || null,
+  amountClaimed: claim.amountClaimed === '' ? null : Number(claim.amountClaimed),
+  description: claim.description,
+})
+
 export const createClaim = (claim: NewClaim) =>
-  api<Claim>('/claims', {
-    method: 'POST',
-    // Send exactly what was typed; the server validates and explains any problem
-    body: {
-      type: claim.type || null,
-      incidentDate: claim.incidentDate || null,
-      amountClaimed: claim.amountClaimed === '' ? null : Number(claim.amountClaimed),
-      description: claim.description,
-    },
-  })
+  api<Claim>('/claims', { method: 'POST', body: claimBody(claim) })
+
+/** The customer corrects their claim; only before review starts. */
+export const updateClaim = (id: string, claim: NewClaim) =>
+  api<ClaimDetail>(`/claims/${encodeURIComponent(id)}`, { method: 'PUT', body: claimBody(claim) })
+
+/** The customer deletes their claim, its history and documents; only before review starts. */
+export const deleteClaim = (id: string) =>
+  api<void>(`/claims/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+/** The claim's details as the form edits them. */
+export const claimForm = (claim: Claim): NewClaim => ({
+  type: claim.type,
+  incidentDate: claim.incidentDate,
+  amountClaimed: String(claim.amountClaimed),
+  description: claim.description,
+})
 
 export const ALLOWED_FILE_TYPES: Record<string, string> = {
   'application/pdf': 'PDF',
@@ -148,6 +225,13 @@ export async function uploadDocument(claimId: string, file: File): Promise<Attac
   if (!res.ok) throw new ApiError(res.status, 'Storage refused the upload. Please try again.')
   return api<Attachment>(`${base}/${ticket.attachmentId}/complete`, { method: 'POST' })
 }
+
+/** The customer removes a document; only before review starts. */
+export const deleteDocument = (claimId: string, attachmentId: string) =>
+  api<void>(
+    `/claims/${encodeURIComponent(claimId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    { method: 'DELETE' },
+  )
 
 export const getDownloadLink = (claimId: string, attachmentId: string) =>
   api<{ url: string }>(

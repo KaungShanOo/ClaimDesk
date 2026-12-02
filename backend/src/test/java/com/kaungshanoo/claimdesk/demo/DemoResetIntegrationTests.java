@@ -61,5 +61,11 @@ class DemoResetIntegrationTests extends ApiTestSupport {
         assertThat(storage.sizeOf(fileKey)).isEmpty();
         // The demo accounts still work
         login(DEMO_ADJUSTER, DEMO_PASSWORD).andExpect(status().isOk());
+        login("adjuster2@demo.claimdesk.dev", DEMO_PASSWORD).andExpect(status().isOk());
+        // One claim in review belongs to the second adjuster, so the first can try taking it over
+        assertThat(jdbc.queryForMap("SELECT c.status, u.email FROM claims c JOIN users u ON u.id = c.reviewer_id "
+                        + "WHERE c.reference = 'CLM-000003'"))
+                .containsEntry("status", "IN_REVIEW")
+                .containsEntry("email", "adjuster2@demo.claimdesk.dev");
     }
 }

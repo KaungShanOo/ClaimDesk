@@ -9,7 +9,12 @@
         type="password"
         autocomplete="current-password"
       />
-      <p v-if="error" class="text-sm text-red-600" role="alert" data-test="form-error">
+      <p
+        v-if="error"
+        class="text-sm text-red-600 dark:text-red-400"
+        role="alert"
+        data-test="form-error"
+      >
         {{ error }}
       </p>
       <button
@@ -21,19 +26,22 @@
       </button>
     </form>
 
-    <div v-if="demoPassword" class="mt-8 rounded-lg border border-slate-200 bg-white p-4">
-      <p class="text-sm font-medium text-slate-700">
+    <div
+      v-if="demoPassword"
+      class="mt-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4"
+    >
+      <p class="text-sm font-medium text-slate-700 dark:text-slate-300">
         {{
           status === 'ready'
             ? 'Just looking around? Try a demo account:'
             : 'Demo accounts are ready once the server wakes up…'
         }}
       </p>
-      <div class="mt-3 flex gap-3">
+      <div class="mt-3 grid grid-cols-3 gap-3">
         <button
           type="button"
           :disabled="status !== 'ready' || busy"
-          class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:border-sky-500 disabled:opacity-50"
+          class="flex-1 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-medium hover:border-sky-500 disabled:opacity-50"
           @click="submit('customer@demo.claimdesk.dev', demoPassword)"
         >
           Customer
@@ -41,17 +49,25 @@
         <button
           type="button"
           :disabled="status !== 'ready' || busy"
-          class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:border-sky-500 disabled:opacity-50"
+          class="flex-1 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-medium hover:border-sky-500 disabled:opacity-50"
           @click="submit('adjuster@demo.claimdesk.dev', demoPassword)"
         >
           Adjuster
         </button>
+        <button
+          type="button"
+          :disabled="status !== 'ready' || busy"
+          class="flex-1 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-medium hover:border-sky-500 disabled:opacity-50"
+          @click="submit('adjuster2@demo.claimdesk.dev', demoPassword)"
+        >
+          Adjuster 2
+        </button>
       </div>
     </div>
 
-    <p v-if="!DEMO_MODE" class="mt-6 text-sm text-slate-600">
+    <p v-if="!DEMO_MODE" class="mt-6 text-sm text-slate-600 dark:text-slate-400">
       No account yet?
-      <RouterLink to="/register" class="font-medium text-sky-600 hover:underline"
+      <RouterLink to="/register" class="font-medium text-sky-600 dark:text-sky-400 hover:underline"
         >Sign up</RouterLink
       >
     </p>

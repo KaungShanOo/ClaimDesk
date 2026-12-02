@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -71,6 +72,20 @@ public class AttachmentController {
     AttachmentResponse complete(
             @AuthenticationPrincipal Jwt jwt, @PathVariable UUID claimId, @PathVariable UUID attachmentId) {
         return attachments.complete(CurrentUser.from(jwt), claimId, attachmentId);
+    }
+
+    @Operation(
+            summary = "Remove a document",
+            description = "The claim's customer only, while the claim is `SUBMITTED`. The file is deleted from storage.")
+    @ApiResponse(responseCode = "204", description = "Removed")
+    @ApiResponse(responseCode = "403", description = "Not a customer")
+    @ApiResponse(responseCode = "404", description = "No such claim or document")
+    @ApiResponse(responseCode = "409", description = "Review has started")
+    @DeleteMapping("/{attachmentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('CUSTOMER')")
+    void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID claimId, @PathVariable UUID attachmentId) {
+        attachments.delete(CurrentUser.from(jwt), claimId, attachmentId);
     }
 
     @Operation(summary = "Get a download link", description = "Claim owner or adjusters. The link expires in 5 minutes.")

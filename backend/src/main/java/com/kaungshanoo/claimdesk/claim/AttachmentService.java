@@ -11,6 +11,7 @@ import com.kaungshanoo.claimdesk.web.InvalidFieldException;
 import com.kaungshanoo.claimdesk.web.NotFoundException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,24 +29,30 @@ public class AttachmentService {
     static final Duration DOWNLOAD_LINK_TTL = Duration.ofMinutes(5);
 
     private final AttachmentRepository attachments;
+    private final ClaimEventRepository events;
     private final ClaimService claims;
     private final UserRepository users;
     private final FileStorage storage;
     private final Thumbnails thumbnails;
+    private final DeletedFiles deletedFiles;
     private final Clock clock;
 
     public AttachmentService(
             AttachmentRepository attachments,
+            ClaimEventRepository events,
             ClaimService claims,
             UserRepository users,
             FileStorage storage,
             Thumbnails thumbnails,
+            DeletedFiles deletedFiles,
             Clock clock) {
         this.attachments = attachments;
+        this.events = events;
         this.claims = claims;
         this.users = users;
         this.storage = storage;
         this.thumbnails = thumbnails;
+        this.deletedFiles = deletedFiles;
         this.clock = clock;
     }
 
@@ -69,7 +76,10 @@ public class AttachmentService {
         return new UploadTicket(attachment.getId(), upload.url(), upload.headers(), clock.instant().plus(UPLOAD_LINK_TTL));
     }
 
-    /** Called after the browser's upload finishes. Verifies the stored file and makes it visible, or deletes it. */
+    /**
+     * Called after the browser's upload finishes. Verifies the stored file and makes it visible, noting it in the
+     * claim's history, or deletes it.
+     */
     @Transactional(noRollbackFor = InvalidUploadException.class)
     public AttachmentResponse complete(CurrentUser user, UUID claimId, UUID attachmentId) {
         Claim claim = claims.findVisible(user, claimId);
@@ -89,6 +99,7 @@ public class AttachmentService {
         }
         requireRoom(claim);
         attachment.markAvailable();
+        events.save(claim.documentAdded(attachment.getUploadedBy(), attachment.getFileName(), clock.instant()));
         return thumbnails.describe(attachment);
     }
 
@@ -102,6 +113,23 @@ public class AttachmentService {
         return new DownloadLink(
                 storage.presignDownload(attachment.getStorageKey(), attachment.getFileName(), DOWNLOAD_LINK_TTL),
                 clock.instant().plus(DOWNLOAD_LINK_TTL));
+    }
+
+    /**
+     * The customer removes a document before review starts, noted in the claim's history. Its file goes once the
+     * removal commits.
+     */
+    @Transactional
+    public void delete(CurrentUser user, UUID claimId, UUID attachmentId) {
+        Claim claim = claims.findVisible(user, claimId);
+        Attachment attachment = attachments.findByIdAndClaimId(attachmentId, claim.getId())
+                .filter(a -> a.getStatus() == AttachmentStatus.AVAILABLE)
+                .orElseThrow(() -> new NotFoundException("Document not found"));
+        claim.requireCustomerCanChange("Documents can be removed");
+        attachments.delete(attachment);
+        events.save(claim.documentRemoved(
+                users.getReferenceById(user.id()), attachment.getFileName(), clock.instant()));
+        deletedFiles.afterCommit(List.of(attachment));
     }
 
     private void reject(Attachment attachment, String reason) {

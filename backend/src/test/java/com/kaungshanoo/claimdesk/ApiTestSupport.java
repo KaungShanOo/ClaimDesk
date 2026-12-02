@@ -28,6 +28,9 @@ import org.springframework.test.web.servlet.ResultActions;
             "app.notifications.scheduler-enabled=false",
             // Photo previews: tests stand in for the thumbnail Lambda by putting a preview in storage themselves
             "app.storage.thumbnails-enabled=true",
+            // Every test signs in as the same demo adjuster in one shared context, so a limit would fail tests at
+            // random; RateLimiterTest and RateLimitFilterTest cover it instead
+            "app.rate-limit.requests-per-minute=0",
             // API docs (OpenApiSpecTests): stable key order so the committed spec diffs cleanly, and only the
             // error responses each endpoint declares instead of every exception handler on every endpoint
             "springdoc.writer-with-order-by-keys=true",
