@@ -1,5 +1,19 @@
 @import 'tailwindcss';
 
+/* Night mode is switched by a `dark` class on <html> (see composables/useTheme.ts), not only by the system setting */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  /* Page background past the app's edges (overscroll), and native controls (date pickers, scrollbars) to match */
+  html {
+    background-color: var(--color-slate-50);
+  }
+  html.dark {
+    background-color: var(--color-slate-950);
+    color-scheme: dark;
+  }
+}
+
 @layer base {
   /*
    * Dropdowns: the browser's own arrow sits against the right border and padding can't move it, so draw our

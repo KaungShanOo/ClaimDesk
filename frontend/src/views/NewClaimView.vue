@@ -1,10 +1,10 @@
 <template>
   <div class="mx-auto max-w-xl">
-    <RouterLink to="/dashboard" class="text-sm text-sky-600 hover:underline"
+    <RouterLink to="/dashboard" class="text-sm text-sky-600 dark:text-sky-400 hover:underline"
       >← Back to my claims</RouterLink
     >
     <h1 class="mt-2 text-2xl font-bold">New claim</h1>
-    <p class="mt-2 text-sm text-slate-600">
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
       Tell us what happened. An adjuster will review your claim.
     </p>
 

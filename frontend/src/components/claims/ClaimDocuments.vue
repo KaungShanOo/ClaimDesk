@@ -4,7 +4,7 @@
 
     <ul
       v-if="documents.length"
-      class="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white"
+      class="mt-4 divide-y divide-slate-100 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
     >
       <li
         v-for="doc in documents"
@@ -16,7 +16,7 @@
             <!-- The icon stands in until the preview has loaded, so a preview that isn't ready never shows broken -->
             <span
               v-if="!previews[doc.id]?.loaded"
-              class="flex size-12 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-500"
+              class="flex size-12 items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[10px] font-semibold text-slate-500 dark:text-slate-400"
               aria-hidden="true"
               data-test="file-icon"
             >
@@ -28,7 +28,7 @@
               :key="`${doc.id}-${previews[doc.id]?.attempt ?? 0}`"
               :src="doc.thumbnailUrl!"
               :alt="`Preview of ${doc.fileName}`"
-              class="absolute inset-0 size-12 rounded-md border border-slate-200 bg-slate-50 object-cover transition-opacity"
+              class="absolute inset-0 size-12 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 object-cover transition-opacity"
               :class="previews[doc.id]?.loaded ? 'opacity-100' : 'opacity-0'"
               loading="lazy"
               data-test="thumbnail"
@@ -38,7 +38,7 @@
           </span>
           <div class="min-w-0">
             <p class="truncate text-sm font-medium" :title="doc.fileName">{{ doc.fileName }}</p>
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-slate-500 dark:text-slate-400">
               {{ ALLOWED_FILE_TYPES[doc.contentType] ?? 'File' }} ·
               {{ formatBytes(doc.sizeBytes) }} · added by {{ doc.uploadedBy }} ·
               {{ formatDate(doc.uploadedAt) }}
@@ -46,7 +46,7 @@
           </div>
         </div>
         <div v-if="confirmingRemove === doc.id" class="flex shrink-0 items-center gap-2">
-          <span class="text-sm text-slate-600">Remove?</span>
+          <span class="text-sm text-slate-600 dark:text-slate-400">Remove?</span>
           <button
             type="button"
             data-test="confirm-remove"
@@ -59,7 +59,7 @@
           <button
             type="button"
             :disabled="removing"
-            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-sky-500"
+            class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium hover:border-sky-500"
             @click="confirmingRemove = null"
           >
             Cancel
@@ -68,7 +68,7 @@
         <div v-else class="flex shrink-0 gap-2">
           <button
             type="button"
-            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-sky-500"
+            class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium hover:border-sky-500"
             @click="download(doc)"
           >
             Download
@@ -78,7 +78,7 @@
             type="button"
             data-test="remove"
             :aria-label="`Remove ${doc.fileName}`"
-            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-red-600 hover:border-red-500"
+            class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:border-red-500"
             @click="confirmingRemove = doc.id"
           >
             Remove
@@ -86,7 +86,7 @@
         </div>
       </li>
     </ul>
-    <p v-else class="mt-3 text-sm text-slate-500">No documents yet.</p>
+    <p v-else class="mt-3 text-sm text-slate-500 dark:text-slate-400">No documents yet.</p>
 
     <div v-if="canUpload" class="mt-4">
       <label
@@ -102,18 +102,27 @@
           @change="onFiles"
         />
       </label>
-      <p class="mt-2 text-xs text-slate-500">
+      <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
         PDF, PNG or JPEG, up to 10 MB each. Photos, receipts and reports help.
       </p>
 
       <ul v-if="uploads.length" class="mt-3 space-y-1 text-sm" data-test="upload-status">
-        <li v-for="u in uploads" :key="u.key" :class="u.error ? 'text-red-600' : 'text-slate-600'">
+        <li
+          v-for="u in uploads"
+          :key="u.key"
+          :class="u.error ? 'text-red-600 dark:text-red-400' : 'text-slate-600 dark:text-slate-400'"
+        >
           {{ u.name }}: {{ u.error ?? (u.done ? 'added' : 'uploading…') }}
         </li>
       </ul>
     </div>
 
-    <p v-if="downloadError" class="mt-3 text-sm text-red-600" role="alert" data-test="doc-error">
+    <p
+      v-if="downloadError"
+      class="mt-3 text-sm text-red-600 dark:text-red-400"
+      role="alert"
+      data-test="doc-error"
+    >
       {{ downloadError }}
     </p>
   </section>

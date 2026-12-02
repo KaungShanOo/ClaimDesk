@@ -1,7 +1,9 @@
 <template>
-  <section class="rounded-lg border border-slate-200 bg-white p-6">
+  <section
+    class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6"
+  >
     <h2 class="font-semibold">Need to change something?</h2>
-    <p class="mt-1 text-sm text-slate-600">
+    <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
       You can edit or delete this claim until an adjuster starts reviewing it.
     </p>
 
@@ -16,7 +18,7 @@
       <button
         type="button"
         data-test="delete"
-        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-500"
+        class="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-red-600 dark:text-red-400 hover:border-red-500"
         @click="confirming = true"
       >
         Delete claim
@@ -25,11 +27,11 @@
 
     <div
       v-else
-      class="mt-4 rounded-lg border border-red-200 bg-red-50 p-4"
+      class="mt-4 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-4"
       role="alertdialog"
       aria-labelledby="delete-claim-title"
     >
-      <p id="delete-claim-title" class="text-sm font-medium text-red-800">
+      <p id="delete-claim-title" class="text-sm font-medium text-red-800 dark:text-red-300">
         Delete {{ claim.reference }} and its documents? This can't be undone.
       </p>
       <div class="mt-3 flex gap-3">
@@ -45,7 +47,7 @@
         <button
           type="button"
           :disabled="busy"
-          class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:border-sky-500"
+          class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-semibold hover:border-sky-500"
           @click="confirming = false"
         >
           Keep it
@@ -53,7 +55,12 @@
       </div>
     </div>
 
-    <p v-if="error" class="mt-3 text-sm text-red-600" role="alert" data-test="delete-error">
+    <p
+      v-if="error"
+      class="mt-3 text-sm text-red-600 dark:text-red-400"
+      role="alert"
+      data-test="delete-error"
+    >
       {{ error }}
     </p>
   </section>

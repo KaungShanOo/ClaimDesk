@@ -12,10 +12,10 @@
       @submit.prevent="apply({ search: search, page: 0 })"
     >
       <label class="text-sm">
-        <span class="block font-medium text-slate-700">Status</span>
+        <span class="block font-medium text-slate-700 dark:text-slate-300">Status</span>
         <select
           :value="filters.status ?? ''"
-          class="mt-1 rounded-lg border border-slate-300 bg-white py-2 pr-10 pl-3"
+          class="mt-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 py-2 pr-10 pl-3"
           @change="
             apply({ status: ($event.target as HTMLSelectElement).value as ClaimStatus, page: 0 })
           "
@@ -27,10 +27,10 @@
         </select>
       </label>
       <label class="text-sm">
-        <span class="block font-medium text-slate-700">Type</span>
+        <span class="block font-medium text-slate-700 dark:text-slate-300">Type</span>
         <select
           :value="filters.type ?? ''"
-          class="mt-1 rounded-lg border border-slate-300 bg-white py-2 pr-10 pl-3"
+          class="mt-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 py-2 pr-10 pl-3"
           @change="
             apply({ type: ($event.target as HTMLSelectElement).value as ClaimType, page: 0 })
           "
@@ -41,23 +41,25 @@
           </option>
         </select>
       </label>
-      <label class="flex items-center gap-2 py-2 text-sm font-medium text-slate-700">
+      <label
+        class="flex items-center gap-2 py-2 text-sm font-medium text-slate-700 dark:text-slate-300"
+      >
         <input
           type="checkbox"
           data-test="mine"
           :checked="filters.mine"
-          class="h-4 w-4 rounded border-slate-300"
+          class="h-4 w-4 rounded border-slate-300 dark:border-slate-600"
           @change="apply({ mine: ($event.target as HTMLInputElement).checked, page: 0 })"
         />
         Only claims I review
       </label>
       <label class="min-w-64 flex-1 text-sm">
-        <span class="block font-medium text-slate-700">Search</span>
+        <span class="block font-medium text-slate-700 dark:text-slate-300">Search</span>
         <input
           v-model="search"
           type="search"
           placeholder="Claim number, customer name or email"
-          class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+          class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2"
         />
       </label>
       <button
@@ -69,11 +71,11 @@
       </button>
     </form>
 
-    <p v-if="error" class="mt-6 text-sm text-red-600" role="alert">{{ error }}</p>
-    <p v-else-if="!page" class="mt-6 text-sm text-slate-500">Loading claims…</p>
+    <p v-if="error" class="mt-6 text-sm text-red-600 dark:text-red-400" role="alert">{{ error }}</p>
+    <p v-else-if="!page" class="mt-6 text-sm text-slate-500 dark:text-slate-400">Loading claims…</p>
     <div
       v-else-if="page.items.length === 0"
-      class="mt-6 rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500"
+      class="mt-6 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-8 text-center text-slate-500 dark:text-slate-400"
     >
       No claims match these filters.
     </div>
@@ -86,13 +88,15 @@
         :sort="filters.sort ?? NEWEST_FIRST"
         @sort="(sort) => apply({ sort, page: 0 })"
       />
-      <div class="mt-4 flex items-center justify-between text-sm text-slate-600">
+      <div
+        class="mt-4 flex items-center justify-between text-sm text-slate-600 dark:text-slate-400"
+      >
         <span>{{ page.totalItems }} {{ page.totalItems === 1 ? 'claim' : 'claims' }}</span>
         <div v-if="page.totalPages > 1" class="flex items-center gap-3">
           <button
             type="button"
             :disabled="page.page === 0"
-            class="rounded border border-slate-300 px-3 py-1 disabled:opacity-40"
+            class="rounded border border-slate-300 dark:border-slate-600 px-3 py-1 disabled:opacity-40"
             @click="apply({ page: page.page - 1 })"
           >
             Previous
@@ -101,7 +105,7 @@
           <button
             type="button"
             :disabled="page.page + 1 >= page.totalPages"
-            class="rounded border border-slate-300 px-3 py-1 disabled:opacity-40"
+            class="rounded border border-slate-300 dark:border-slate-600 px-3 py-1 disabled:opacity-40"
             @click="apply({ page: page.page + 1 })"
           >
             Next

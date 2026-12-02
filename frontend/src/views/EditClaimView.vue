@@ -1,17 +1,17 @@
 <template>
   <div class="mx-auto max-w-xl">
-    <RouterLink :to="`/claims/${id}`" class="text-sm text-sky-600 hover:underline"
+    <RouterLink :to="`/claims/${id}`" class="text-sm text-sky-600 dark:text-sky-400 hover:underline"
       >← Back to the claim</RouterLink
     >
 
-    <p v-if="error" class="mt-6 text-red-600" role="alert">{{ error }}</p>
-    <p v-else-if="!claim" class="mt-6 text-slate-500">Loading claim…</p>
+    <p v-if="error" class="mt-6 text-red-600 dark:text-red-400" role="alert">{{ error }}</p>
+    <p v-else-if="!claim" class="mt-6 text-slate-500 dark:text-slate-400">Loading claim…</p>
     <template v-else>
       <h1 class="mt-2 text-2xl font-bold">Edit {{ claim.reference }}</h1>
-      <p v-if="claim.editable" class="mt-2 text-sm text-slate-600">
+      <p v-if="claim.editable" class="mt-2 text-sm text-slate-600 dark:text-slate-400">
         You can change your claim until an adjuster starts reviewing it.
       </p>
-      <p v-else class="mt-6 text-slate-700" data-test="locked">
+      <p v-else class="mt-6 text-slate-700 dark:text-slate-300" data-test="locked">
         An adjuster has started reviewing this claim, so it can't be changed any more.
       </p>
 

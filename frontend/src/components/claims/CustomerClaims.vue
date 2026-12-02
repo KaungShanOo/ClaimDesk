@@ -9,11 +9,11 @@
         New claim
       </RouterLink>
     </div>
-    <p v-if="error" class="mt-4 text-sm text-red-600" role="alert">{{ error }}</p>
-    <p v-else-if="!page" class="mt-4 text-sm text-slate-500">Loading claims…</p>
+    <p v-if="error" class="mt-4 text-sm text-red-600 dark:text-red-400" role="alert">{{ error }}</p>
+    <p v-else-if="!page" class="mt-4 text-sm text-slate-500 dark:text-slate-400">Loading claims…</p>
     <div
       v-else-if="page.items.length === 0"
-      class="mt-4 rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500"
+      class="mt-4 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-8 text-center text-slate-500 dark:text-slate-400"
     >
       You haven't submitted any claims yet.
     </div>

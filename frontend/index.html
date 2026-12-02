@@ -5,6 +5,14 @@
     <link rel="icon" href="/favicon.ico">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ClaimDesk</title>
+    <script>
+      // Night mode before the first paint, so the page doesn't flash white; useTheme.ts takes over from here
+      try {
+        var theme = localStorage.getItem('claimdesk.theme')
+        if (theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.classList.add('dark')
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

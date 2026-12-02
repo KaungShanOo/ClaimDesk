@@ -1,8 +1,10 @@
 <template>
-  <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+  <div
+    class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+  >
     <table class="min-w-full text-sm">
       <thead
-        class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500"
+        class="bg-slate-50 dark:bg-slate-950 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
       >
         <tr>
           <th
@@ -15,8 +17,8 @@
             <button
               v-if="sort"
               type="button"
-              class="inline-flex items-center gap-1 uppercase tracking-wide hover:text-slate-800"
-              :class="{ 'text-slate-800': sort.by === column.key }"
+              class="inline-flex items-center gap-1 uppercase tracking-wide hover:text-slate-800 dark:hover:text-slate-200"
+              :class="{ 'text-slate-800 dark:text-slate-200': sort.by === column.key }"
               :data-test="`sort-${column.key}`"
               @click="sortBy(column)"
             >
@@ -27,10 +29,17 @@
           </th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-100">
-        <tr v-for="claim in claims" :key="claim.id" class="hover:bg-slate-50">
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        <tr
+          v-for="claim in claims"
+          :key="claim.id"
+          class="hover:bg-slate-50 dark:hover:bg-slate-800"
+        >
           <td class="px-4 py-3 font-medium">
-            <RouterLink :to="`/claims/${claim.id}`" class="text-sky-700 hover:underline">
+            <RouterLink
+              :to="`/claims/${claim.id}`"
+              class="text-sky-700 dark:text-sky-400 hover:underline"
+            >
               {{ claim.reference }}
             </RouterLink>
           </td>
@@ -41,7 +50,7 @@
           <td class="px-4 py-3"><ClaimStatusBadge :status="claim.status" /></td>
           <td v-if="showReviewer" class="px-4 py-3" data-test="reviewer">
             <template v-if="claim.reviewer">{{ reviewerName(claim.reviewer) }}</template>
-            <span v-else class="text-slate-400">—</span>
+            <span v-else class="text-slate-400 dark:text-slate-500">—</span>
           </td>
         </tr>
       </tbody>

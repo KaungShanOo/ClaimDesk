@@ -1,7 +1,7 @@
 <template>
   <section>
     <h1 class="text-3xl font-bold">Insurance claims, from submission to decision</h1>
-    <p class="mt-3 max-w-2xl text-slate-600">
+    <p class="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">
       Customers submit claims with photos and documents. Adjusters review them and move each claim
       through to a decision, and customers get an email at every step.
     </p>
