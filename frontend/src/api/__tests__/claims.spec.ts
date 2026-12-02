@@ -46,6 +46,25 @@ describe('fileName', () => {
     expect(fileName('attachment; filename=claims.csv')).toBe('claims.csv')
   })
 
+  it('prefers the encoded name, wherever it comes in the header', () => {
+    expect(
+      fileName(`attachment; filename*=UTF-8''r%C3%A9sum%C3%A9.csv; filename="resume.csv"`),
+    ).toBe('résumé.csv')
+    expect(
+      fileName(`attachment; filename="resume.csv"; filename*=UTF-8''r%C3%A9sum%C3%A9.csv`),
+    ).toBe('résumé.csv')
+  })
+
+  it('never takes the encoded form for the plain name', () => {
+    expect(fileName(`attachment; filename*=UTF-8''claims.csv`)).toBe('claims.csv')
+  })
+
+  it('falls back to the plain name when the encoded one is malformed', () => {
+    expect(fileName(`attachment; filename*=UTF-8''bad%E0%A4%A; filename="claims.csv"`)).toBe(
+      'claims.csv',
+    )
+  })
+
   it('gives nothing when there is no name', () => {
     expect(fileName(null)).toBeUndefined()
     expect(fileName('attachment')).toBeUndefined()

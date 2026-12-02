@@ -82,7 +82,20 @@ export async function download(path: string, name?: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_DOWNLOAD_AFTER_MS)
 }
 
-/** The file name in a Content-Disposition header such as `attachment; filename="claims-2026-12-02.csv"`. */
+/**
+ * The file name in a Content-Disposition header such as `attachment; filename="claims-2026-12-02.csv"`. A name in
+ * the `filename*=UTF-8''…` form (RFC 6266), which servers add for names outside ASCII, wins over the plain one.
+ */
 export function fileName(contentDisposition: string | null): string | undefined {
-  return contentDisposition?.match(/filename="?([^";]+)"?/)?.[1]
+  if (!contentDisposition) return undefined
+  const encoded = contentDisposition.match(/(?:^|;)\s*filename\*\s*=\s*[^']*'[^']*'([^;]+)/i)?.[1]
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded.trim())
+    } catch {
+      // Badly encoded: fall back to the plain name
+    }
+  }
+  const plain = contentDisposition.match(/(?:^|;)\s*filename\s*=\s*(?:"([^"]*)"|([^;]+))/i)
+  return (plain?.[1] ?? plain?.[2]?.trim()) || undefined
 }
