@@ -12,23 +12,29 @@
         class="flex items-center justify-between gap-4 px-4 py-3"
       >
         <div class="flex min-w-0 items-center gap-3">
-          <img
-            v-if="showsPreview(doc)"
-            :key="`${doc.id}-${previews[doc.id]?.attempt ?? 0}`"
-            :src="doc.thumbnailUrl!"
-            :alt="`Preview of ${doc.fileName}`"
-            class="size-12 shrink-0 rounded-md border border-slate-200 bg-slate-50 object-cover"
-            loading="lazy"
-            data-test="thumbnail"
-            @error="onPreviewError(doc)"
-          />
-          <span
-            v-else
-            class="flex size-12 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-500"
-            aria-hidden="true"
-            data-test="file-icon"
-          >
-            {{ ALLOWED_FILE_TYPES[doc.contentType] ?? 'File' }}
+          <span class="relative size-12 shrink-0">
+            <!-- The icon stands in until the preview has loaded, so a preview that isn't ready never shows broken -->
+            <span
+              v-if="!previews[doc.id]?.loaded"
+              class="flex size-12 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-500"
+              aria-hidden="true"
+              data-test="file-icon"
+            >
+              {{ ALLOWED_FILE_TYPES[doc.contentType] ?? 'File' }}
+            </span>
+            <!-- Transparent, not hidden, while loading: browsers don't load lazy images that aren't displayed -->
+            <img
+              v-if="showsPreview(doc)"
+              :key="`${doc.id}-${previews[doc.id]?.attempt ?? 0}`"
+              :src="doc.thumbnailUrl!"
+              :alt="`Preview of ${doc.fileName}`"
+              class="absolute inset-0 size-12 rounded-md border border-slate-200 bg-slate-50 object-cover transition-opacity"
+              :class="previews[doc.id]?.loaded ? 'opacity-100' : 'opacity-0'"
+              loading="lazy"
+              data-test="thumbnail"
+              @load="onPreviewLoad(doc)"
+              @error="onPreviewError(doc)"
+            />
           </span>
           <div class="min-w-0">
             <p class="truncate text-sm font-medium" :title="doc.fileName">{{ doc.fileName }}</p>
@@ -142,28 +148,53 @@ interface UploadState {
   error?: string
 }
 
-/** Per document: how many times its preview has been tried, and whether we gave up and show an icon. */
-const previews = reactive<Record<string, { attempt: number; failed: boolean }>>({})
+interface PreviewState {
+  /** How many times the preview has been asked for again */
+  attempt: number
+  /** It loaded: show it in place of the icon */
+  loaded: boolean
+  /** We gave up: keep the icon */
+  failed: boolean
+}
+
+/** Per document, how its preview is getting on. */
+const previews = reactive<Record<string, PreviewState>>({})
 const retryTimers = new Set<ReturnType<typeof setTimeout>>()
 
-/** The Lambda makes previews a moment after upload, so a fresh photo's preview may not exist yet. */
-const PREVIEW_RETRIES = 3
-const PREVIEW_RETRY_MS = 2000
+/**
+ * The Lambda makes previews in the background after upload, which can take a while when it starts cold, so a
+ * fresh photo's preview may not exist yet. Ask again, less often each time, for about half a minute.
+ */
+const PREVIEW_RETRY_DELAYS_MS = [1000, 2000, 3000, 5000, 8000, 12000]
+
+/**
+ * The document's preview state, read back through `previews` so changes to it re-render: `??=` would return the
+ * plain object it stored, and changes made later to that (such as in a retry timer) would go unnoticed.
+ */
+function previewOf(doc: Attachment): PreviewState {
+  previews[doc.id] ??= { attempt: 0, loaded: false, failed: false }
+  return previews[doc.id]!
+}
 
 function showsPreview(doc: Attachment) {
   return !!doc.thumbnailUrl && !previews[doc.id]?.failed
 }
 
+function onPreviewLoad(doc: Attachment) {
+  previewOf(doc).loaded = true
+}
+
 function onPreviewError(doc: Attachment) {
-  const state = (previews[doc.id] ??= { attempt: 0, failed: false })
-  if (state.attempt >= PREVIEW_RETRIES) {
+  const state = previewOf(doc)
+  const delay = PREVIEW_RETRY_DELAYS_MS[state.attempt]
+  if (delay === undefined) {
     state.failed = true // not a readable photo, or no preview here: the icon says enough
     return
   }
   const timer = setTimeout(() => {
     retryTimers.delete(timer)
     state.attempt++ // a new key re-creates the <img>, which asks for the preview again
-  }, PREVIEW_RETRY_MS)
+  }, delay)
   retryTimers.add(timer)
 }
 

@@ -121,11 +121,20 @@ describe('ClaimDocuments', () => {
 
     afterEach(() => vi.useRealTimers())
 
-    it('shows a photo as its preview', () => {
-      const img = mountWith([doc({})]).get('[data-test="thumbnail"]')
+    it('shows an icon until the photo preview has loaded, then the preview', async () => {
+      const wrapper = mountWith([doc({})])
+      const img = wrapper.get('[data-test="thumbnail"]')
 
       expect(img.attributes('src')).toBe('https://storage.example/thumbnails/claims/c1/a1.jpg?sig')
       expect(img.attributes('alt')).toBe('Preview of kitchen.jpg')
+      // Loading: the icon shows, and the image waits out of sight rather than showing broken
+      expect(img.classes()).toContain('opacity-0')
+      expect(wrapper.get('[data-test="file-icon"]').text()).toBe('JPEG')
+
+      await img.trigger('load')
+
+      expect(img.classes()).toContain('opacity-100')
+      expect(wrapper.find('[data-test="file-icon"]').exists()).toBe(false)
     })
 
     it('shows an icon for documents without a preview', () => {
@@ -137,15 +146,33 @@ describe('ClaimDocuments', () => {
       expect(wrapper.get('[data-test="file-icon"]').text()).toBe('PDF')
     })
 
-    it('retries a preview that is not ready yet, then settles on an icon', async () => {
+    it('keeps asking for a preview that is not ready yet, showing the icon meanwhile', async () => {
       vi.useFakeTimers()
       const wrapper = mountWith([doc({})])
 
-      for (let attempt = 0; attempt < 3; attempt++) {
+      // Not made yet: the first tries fail
+      for (const delay of [1000, 2000, 3000]) {
+        const failed = wrapper.get('[data-test="thumbnail"]')
+        await failed.trigger('error')
+        expect(wrapper.get('[data-test="file-icon"]').text()).toBe('JPEG')
+        await vi.advanceTimersByTimeAsync(delay)
+        // A new image, asking for the preview again
+        expect(wrapper.get('[data-test="thumbnail"]').element).not.toBe(failed.element)
+      }
+      // Now the Lambda has made it
+      await wrapper.get('[data-test="thumbnail"]').trigger('load')
+
+      expect(wrapper.get('[data-test="thumbnail"]').classes()).toContain('opacity-100')
+      expect(wrapper.find('[data-test="file-icon"]').exists()).toBe(false)
+    })
+
+    it('settles on the icon when no preview comes', async () => {
+      vi.useFakeTimers()
+      const wrapper = mountWith([doc({})])
+
+      for (const delay of [1000, 2000, 3000, 5000, 8000, 12000]) {
         await wrapper.get('[data-test="thumbnail"]').trigger('error')
-        await vi.advanceTimersByTimeAsync(2000)
-        // Still trying: the image is back, asking for the preview again
-        expect(wrapper.find('[data-test="thumbnail"]').exists()).toBe(true)
+        await vi.advanceTimersByTimeAsync(delay)
       }
       await wrapper.get('[data-test="thumbnail"]').trigger('error')
 
