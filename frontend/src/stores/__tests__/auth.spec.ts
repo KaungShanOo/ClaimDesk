@@ -7,7 +7,7 @@ const inOneHour = () => new Date(Date.now() + 3_600_000).toISOString()
 
 function respond(status: number, body: unknown) {
   return vi
-    .fn<() => Promise<unknown>>()
+    .fn<(url: string, init?: RequestInit) => Promise<unknown>>()
     .mockResolvedValue({ ok: status < 400, status, json: () => Promise.resolve(body) })
 }
 
@@ -18,7 +18,7 @@ describe('auth store', () => {
     setActivePinia(createPinia())
   })
 
-  it('logging in stores the session and the user', async () => {
+  it('logging in keeps the user, but never the token', async () => {
     vi.stubGlobal('fetch', respond(200, { token: 'jwt-1', expiresAt: inOneHour(), user }))
     const auth = useAuthStore()
 
@@ -26,7 +26,8 @@ describe('auth store', () => {
 
     expect(auth.isLoggedIn).toBe(true)
     expect(auth.user?.fullName).toBe('Ana Lee')
-    expect(JSON.parse(localStorage.getItem('claimdesk.session')!).token).toBe('jwt-1')
+    // The token lives only in the HttpOnly cookie the server set
+    expect(JSON.stringify({ ...localStorage })).not.toContain('jwt-1')
   })
 
   it('a failed login keeps the user signed out and shows the server message', async () => {
@@ -39,26 +40,69 @@ describe('auth store', () => {
     expect(auth.isLoggedIn).toBe(false)
   })
 
-  it('an expired stored session is ignored', () => {
-    localStorage.setItem(
-      'claimdesk.session',
-      JSON.stringify({ token: 'old', expiresAt: '2000-01-01T00:00:00Z' }),
-    )
+  it('after a reload, the user comes from the server through the cookie', async () => {
+    localStorage.setItem('claimdesk.signedInUntil', inOneHour())
+    const fetch = respond(200, user)
+    vi.stubGlobal('fetch', fetch)
+    const auth = useAuthStore()
 
-    expect(useAuthStore().isLoggedIn).toBe(false)
+    await auth.loadUser()
+
+    expect(fetch).toHaveBeenCalledWith('/api/auth/me', expect.anything())
+    expect(auth.user?.fullName).toBe('Ana Lee')
   })
 
-  it('a stored token the server rejects ends the session', async () => {
-    localStorage.setItem(
-      'claimdesk.session',
-      JSON.stringify({ token: 'revoked', expiresAt: inOneHour() }),
-    )
+  it('without a sign-in, a reload asks the server nothing', async () => {
+    localStorage.setItem('claimdesk.signedInUntil', '2000-01-01T00:00:00Z')
+    const fetch = respond(200, user)
+    vi.stubGlobal('fetch', fetch)
+
+    await useAuthStore().loadUser()
+
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('a cookie the server rejects ends the session', async () => {
+    localStorage.setItem('claimdesk.signedInUntil', inOneHour())
     vi.stubGlobal('fetch', respond(401, {}))
     const auth = useAuthStore()
 
     await auth.loadUser()
 
     expect(auth.isLoggedIn).toBe(false)
+    expect(localStorage.getItem('claimdesk.signedInUntil')).toBeNull()
+  })
+
+  it('logging out asks the server to delete the cookie', async () => {
+    const fetch = respond(200, { token: 'jwt-1', expiresAt: inOneHour(), user })
+    vi.stubGlobal('fetch', fetch)
+    const auth = useAuthStore()
+    await auth.login('ana@example.com', 's3cret-pass')
+
+    auth.logout()
+
+    expect(auth.isLoggedIn).toBe(false)
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/auth/logout',
+      expect.objectContaining({ method: 'POST' }),
+    )
+  })
+
+  it('removes a token stored by earlier versions', () => {
+    localStorage.setItem('claimdesk.session', JSON.stringify({ token: 'old-jwt' }))
+
+    useAuthStore()
+
     expect(localStorage.getItem('claimdesk.session')).toBeNull()
+  })
+
+  it('sends the CSRF header the API requires with the cookie', async () => {
+    const fetch = respond(200, { token: 'jwt-1', expiresAt: inOneHour(), user })
+    vi.stubGlobal('fetch', fetch)
+
+    await useAuthStore().login('ana@example.com', 's3cret-pass')
+
+    const init = fetch.mock.calls[0]![1]!
+    expect(init.headers).toMatchObject({ 'X-Requested-With': 'XMLHttpRequest' })
   })
 })

@@ -12,39 +12,31 @@ export interface User {
 }
 
 interface AuthResponse {
-  token: string
   expiresAt: string
   user: User
 }
 
-interface StoredSession {
-  token: string
-  expiresAt: string
-}
+// The login itself is an HttpOnly cookie that page scripts can't read. This only remembers until when the user is
+// signed in, so a page reload knows whether asking the server for the user is worth it. It's not a secret.
+const HINT_KEY = 'claimdesk.signedInUntil'
+// Earlier versions kept the token itself in localStorage, where any script on the page could read it
+const OLD_TOKEN_KEY = 'claimdesk.session'
 
-const STORAGE_KEY = 'claimdesk.session'
-
-function loadSession(): StoredSession | null {
-  try {
-    const session = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as StoredSession | null
-    return session && new Date(session.expiresAt) > new Date() ? session : null
-  } catch {
-    return null
-  }
+function hintIsValid(): boolean {
+  const until = localStorage.getItem(HINT_KEY)
+  return until !== null && new Date(until) > new Date()
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  const session = ref<StoredSession | null>(loadSession())
+  localStorage.removeItem(OLD_TOKEN_KEY)
   const user = ref<User | null>(null)
 
-  const token = computed(() => session.value?.token ?? null)
-  const isLoggedIn = computed(() => token.value !== null)
+  const isLoggedIn = computed(() => user.value !== null)
   const isAdjuster = computed(() => user.value?.role === 'ADJUSTER')
 
   function start(res: AuthResponse) {
-    session.value = { token: res.token, expiresAt: res.expiresAt }
     user.value = res.user
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(session.value))
+    localStorage.setItem(HINT_KEY, res.expiresAt)
   }
 
   async function login(email: string, password: string) {
@@ -60,22 +52,27 @@ export const useAuthStore = defineStore('auth', () => {
     )
   }
 
-  function logout() {
-    session.value = null
+  function forget() {
     user.value = null
-    localStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(HINT_KEY)
   }
 
-  /** Loads the signed-in user after a page reload; a rejected token ends the session. */
+  /** Signs out here at once, and asks the server to delete the cookie (best effort). */
+  function logout() {
+    forget()
+    api('/auth/logout', { method: 'POST' }).catch(() => {})
+  }
+
+  /** Loads the signed-in user after a page reload; if the server no longer accepts the cookie, signs out. */
   async function loadUser() {
-    if (!token.value || user.value) return
+    if (user.value || !hintIsValid()) return
     try {
-      user.value = await api<User>('/auth/me', { token: token.value })
+      user.value = await api<User>('/auth/me')
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) logout()
+      if (e instanceof ApiError && e.status === 401) forget()
       else throw e
     }
   }
 
-  return { token, user, isLoggedIn, isAdjuster, login, register, logout, loadUser }
+  return { user, isLoggedIn, isAdjuster, login, register, logout, loadUser }
 })

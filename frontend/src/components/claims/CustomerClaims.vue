@@ -26,17 +26,15 @@ import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { listClaims, type Claim, type Page } from '@/api/claims'
 import { ApiError } from '@/api/http'
-import { useAuthStore } from '@/stores/auth'
 import ClaimTable from './ClaimTable.vue'
 
-const auth = useAuthStore()
 const page = ref<Page<Claim> | null>(null)
 const error = ref('')
 
 onMounted(async () => {
   try {
     // One page of up to 50 (the server's limit) covers a customer's claims; paging can come later if needed
-    page.value = await listClaims(auth.token, {}, 50)
+    page.value = await listClaims({}, 50)
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : 'Could not load your claims.'
   }

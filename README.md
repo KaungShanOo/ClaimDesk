@@ -72,8 +72,9 @@ Interactive docs (Swagger UI, with "Try it out") are at `/docs/index.html` in th
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/register` | Public | Create a customer account; returns a token |
-| `POST` | `/api/auth/login` | Public | Log in; returns a token |
+| `POST` | `/api/auth/register` | Public | Create a customer account and log in |
+| `POST` | `/api/auth/login` | Public | Log in; sets the session cookie and returns a token |
+| `POST` | `/api/auth/logout` | Public | Deletes the session cookie |
 | `GET` | `/api/auth/me` | Signed in | The current user |
 | `POST` | `/api/claims` | Customers | Submit a claim; starts as `SUBMITTED` |
 | `GET` | `/api/claims` | Signed in | Customers: their own claims. Adjusters: all claims, filtered by `status`, `type` and `search` (reference, customer name or email). Paged with `page` and `size` (max 50) |
@@ -145,7 +146,7 @@ POST /transitions ──▶ one transaction: update claim + add history event + 
 
 - **Adjusters can't sign up.** Public sign-up always creates a customer, even if the request asks for another role, so nobody can grant themselves review powers. Adjuster accounts are created by the server (today, the demo seeder).
 - **Login errors are deliberately vague.** Wrong password and unknown email return the same message, and an unknown email still runs a password check, so the response doesn't reveal which emails have accounts.
-- **Stateless JWT auth.** The API signs short-lived (1 hour) HS256 tokens and keeps no sessions. The frontend keeps the token in `localStorage`, which is simple but readable by any script on the page; an `HttpOnly` cookie would be safer against XSS and is a planned improvement.
+- **Stateless JWT auth in an `HttpOnly` cookie.** The API signs short-lived (1 hour) HS256 tokens and keeps no sessions. Browsers get the token as an `HttpOnly; Secure; SameSite=Strict` cookie scoped to `/api`, so a script injected into the page (XSS) can't read it; the frontend never sees the token. Because browsers send cookies by themselves, changes made with the cookie also need an `X-Requested-With` header, which other sites can't add without a CORS preflight the API never approves (CSRF). API clients and the API docs use the same token as an `Authorization: Bearer` header instead.
 - **Other customers' claims return 404, not 403.** A customer asking for someone else's claim gets the same answer as for a claim that doesn't exist, so claim IDs can't be probed.
 - **One query per page of claims.** The claim list loads each claim's customer in the same query (`@EntityGraph`) instead of one extra query per row, and the database has indexes for the two list views: a customer's claims, and the adjuster queue by status.
 - **Readable claim numbers.** Claims have a UUID for the API and a separate `CLM-000042` reference from a database sequence for people to quote.

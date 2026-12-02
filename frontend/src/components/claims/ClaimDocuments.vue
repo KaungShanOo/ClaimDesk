@@ -68,7 +68,6 @@ import {
   type Attachment,
 } from '@/api/claims'
 import { ApiError } from '@/api/http'
-import { useAuthStore } from '@/stores/auth'
 import { formatBytes, formatDate } from '@/utils/format'
 
 const props = defineProps<{ claimId: string; documents: Attachment[]; canUpload: boolean }>()
@@ -81,7 +80,6 @@ interface UploadState {
   error?: string
 }
 
-const auth = useAuthStore()
 const uploads = ref<UploadState[]>([])
 const downloadError = ref('')
 let nextKey = 0
@@ -104,7 +102,7 @@ async function onFiles(event: Event) {
     const entry = uploads.value[uploads.value.length - 1]!
     if (entry.error) continue
     try {
-      emit('uploaded', await uploadDocument(auth.token, props.claimId, file))
+      emit('uploaded', await uploadDocument(props.claimId, file))
       entry.done = true
     } catch (e) {
       entry.error = e instanceof ApiError ? e.message : 'upload failed'
@@ -115,7 +113,7 @@ async function onFiles(event: Event) {
 async function download(doc: Attachment) {
   downloadError.value = ''
   try {
-    const { url } = await getDownloadLink(auth.token, props.claimId, doc.id)
+    const { url } = await getDownloadLink(props.claimId, doc.id)
     // The link is signed and expires in minutes, so fetch it at click time rather than rendering it
     window.location.assign(url)
   } catch (e) {

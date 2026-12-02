@@ -63,12 +63,10 @@
 import { computed, ref } from 'vue'
 import { moveClaim, type ClaimDetail, type ClaimStatus } from '@/api/claims'
 import { ApiError } from '@/api/http'
-import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{ claim: ClaimDetail }>()
 const emit = defineEmits<{ updated: [claim: ClaimDetail] }>()
 
-const auth = useAuthStore()
 const note = ref('')
 const noteError = ref('')
 const error = ref('')
@@ -90,7 +88,7 @@ async function send(status: ClaimStatus) {
   }
   busy.value = true
   try {
-    const updated = await moveClaim(auth.token, props.claim.id, status, note.value)
+    const updated = await moveClaim(props.claim.id, status, note.value)
     note.value = ''
     emit('updated', updated)
   } catch (e) {

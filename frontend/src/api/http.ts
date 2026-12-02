@@ -1,4 +1,5 @@
-// Thin wrapper around fetch for the ClaimDesk API: JSON in and out, bearer token, readable errors.
+// Thin wrapper around fetch for the ClaimDesk API: JSON in and out, readable errors. The login is an HttpOnly cookie
+// the browser sends by itself (this code never sees the token).
 
 /** Error body the backend sends (RFC 9457 problem detail), with per-field messages on validation errors. */
 interface Problem {
@@ -19,16 +20,15 @@ export class ApiError extends Error {
 interface RequestOptions {
   method?: string
   body?: unknown
-  token?: string | null
 }
 
 export async function api<T>(
   path: string,
-  { method = 'GET', body, token }: RequestOptions = {},
+  { method = 'GET', body }: RequestOptions = {},
 ): Promise<T> {
-  const headers: Record<string, string> = {}
+  // The API only accepts the login cookie on changes when this header is present, which other sites can't add (CSRF)
+  const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (token) headers.Authorization = `Bearer ${token}`
 
   let res: Response
   try {
