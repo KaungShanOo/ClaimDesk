@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- ClaimDesk: a shield with a tick (a claim, approved) on the app's sky-600 -->
+  <rect width="32" height="32" rx="7" fill="#0284c7"/>
+  <path d="M16 4.5 25.5 8.2V15c0 5.9-4 10.3-9.5 12.5C10.5 25.3 6.5 20.9 6.5 15V8.2Z" fill="#fff"/>
+  <path d="m11.2 15.9 3.4 3.4 6.4-6.6" fill="none" stroke="#0284c7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
