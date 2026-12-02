@@ -35,20 +35,27 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { getQueueSummary, type ClaimStatus, type QueueSummary } from '@/api/claims'
 
-/** `active` is the status the queue is filtered by, so its tile shows as selected. */
-defineProps<{ active?: ClaimStatus }>()
+/**
+ * `active` is the status the queue is filtered by, so its tile shows as selected.
+ * Changing `refreshKey` loads the counts again, so they stay in step with the queue.
+ */
+const props = defineProps<{ active?: ClaimStatus; refreshKey?: number }>()
 const emit = defineEmits<{ filter: [status: ClaimStatus] }>()
 
 const summary = ref<QueueSummary | null>(null)
 
-onMounted(async () => {
-  try {
-    summary.value = await getQueueSummary()
-  } catch {
-    // The counts are a shortcut; the queue below still works without them
-  }
-})
+watch(
+  () => props.refreshKey,
+  async () => {
+    try {
+      summary.value = await getQueueSummary()
+    } catch {
+      // The counts are a shortcut; the queue below still works without them
+    }
+  },
+  { immediate: true },
+)
 </script>

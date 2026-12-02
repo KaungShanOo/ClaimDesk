@@ -1,6 +1,10 @@
 <template>
   <div>
-    <QueueSummaryTiles :active="filters.status" @filter="(status) => apply({ status, page: 0 })" />
+    <QueueSummaryTiles
+      :active="filters.status"
+      :refresh-key="loads"
+      @filter="(status) => apply({ status, page: 0 })"
+    />
 
     <h2 class="mt-8 text-lg font-semibold">Claims</h2>
     <form
@@ -48,9 +52,10 @@
       </label>
       <button
         type="submit"
-        class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700"
+        :disabled="loading"
+        class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60"
       >
-        Search
+        {{ loading ? 'Loading…' : 'Search' }}
       </button>
     </form>
 
@@ -91,7 +96,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   CLAIM_STATUSES,
@@ -120,9 +125,42 @@ const filters = computed<ClaimFilters>(() => ({
   page: Number(route.query.page) || 0,
 }))
 
+// Coming back to the tab refreshes the queue, but not if it loaded moments ago
+const REFRESH_ON_RETURN_AFTER_MS = 30_000
+// Refreshing the same filters again is ignored this soon after a load, so repeated clicks
+// can't flood the free-tier server
+const REPEAT_REFRESH_AFTER_MS = 5_000
+
 const search = ref(filters.value.search ?? '')
 const page = ref<Page<Claim> | null>(null)
 const error = ref('')
+/** Counts every load, so the summary tiles refresh alongside the list. */
+const loads = ref(0)
+let lastLoadedAt = 0
+const loading = ref(false)
+
+async function load() {
+  const request = ++loads.value
+  lastLoadedAt = Date.now()
+  loading.value = true
+  error.value = ''
+  try {
+    const result = await listClaims(filters.value)
+    // A slower, older request must not overwrite a newer one
+    if (request === loads.value) page.value = result
+  } catch (e) {
+    if (request === loads.value)
+      error.value = e instanceof ApiError ? e.message : 'Could not load claims.'
+  } finally {
+    if (request === loads.value) loading.value = false
+  }
+}
+
+/** Reloads the same filters, unless a load is running or just finished. */
+function refresh(minGapMs: number) {
+  if (loading.value || Date.now() - lastLoadedAt < minGapMs) return
+  load()
+}
 
 function apply(changes: Partial<ClaimFilters>) {
   const next = { ...filters.value, ...changes }
@@ -131,19 +169,22 @@ function apply(changes: Partial<ClaimFilters>) {
   if (next.type) query.type = next.type
   if (next.search?.trim()) query.search = next.search.trim()
   if (next.page) query.page = String(next.page)
-  router.push({ query })
+  // Same filters means the URL won't change and the watch below won't fire, so load directly:
+  // pressing Search again must always fetch the latest claims
+  if (sameQuery(query, route.query)) refresh(REPEAT_REFRESH_AFTER_MS)
+  else router.push({ query })
 }
 
-watch(
-  filters,
-  async (current) => {
-    error.value = ''
-    try {
-      page.value = await listClaims(current)
-    } catch (e) {
-      error.value = e instanceof ApiError ? e.message : 'Could not load claims.'
-    }
-  },
-  { immediate: true },
-)
+function sameQuery(a: Record<string, string>, b: Record<string, unknown>) {
+  const keys = Object.keys(b)
+  return keys.length === Object.keys(a).length && keys.every((key) => a[key] === b[key])
+}
+
+watch(filters, load, { immediate: true })
+
+function refreshOnReturn() {
+  if (document.visibilityState === 'visible') refresh(REFRESH_ON_RETURN_AFTER_MS)
+}
+onMounted(() => document.addEventListener('visibilitychange', refreshOnReturn))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', refreshOnReturn))
 </script>
