@@ -1198,8 +1198,14 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "kind" : {
+            "type" : "string",
+            "description" : "What happened. Only `STATUS_CHANGED` changes the status: the others keep it, so `fromStatus` and `toStatus` are both the status at the time",
+            "enum" : [ "STATUS_CHANGED", "TAKEN_OVER", "EDITED", "DOCUMENT_ADDED", "DOCUMENT_REMOVED" ]
+          },
           "note" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "A status change's reason, what an edit changed (one change per line), or the file name of a document added or removed"
           },
           "toStatus" : {
             "type" : "string",

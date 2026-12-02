@@ -32,10 +32,22 @@ export interface Claim {
   updatedAt: string
 }
 
+/**
+ * What a history entry records. Only STATUS_CHANGED changes the status; the others keep it, so fromStatus and
+ * toStatus are both the status at the time. Customers never see TAKEN_OVER.
+ */
+export type ClaimEventKind =
+  'STATUS_CHANGED' | 'TAKEN_OVER' | 'EDITED' | 'DOCUMENT_ADDED' | 'DOCUMENT_REMOVED'
+
 export interface ClaimEvent {
   id: string
+  kind: ClaimEventKind
   fromStatus: ClaimStatus | null
   toStatus: ClaimStatus
+  /**
+   * A status change's reason, what an edit changed (one change per line), or the file name of a document added
+   * or removed
+   */
   note: string | null
   actor: { fullName: string; role: 'CUSTOMER' | 'ADJUSTER' }
   at: string

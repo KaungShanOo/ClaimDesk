@@ -93,7 +93,11 @@ class AttachmentIntegrationTests extends ApiTestSupport {
 
         getAs(adjusterToken(), "/api/claims/" + claimId)
                 .andExpect(jsonPath("$.documents.length()").value(1))
-                .andExpect(jsonPath("$.documents[0].uploadedBy").value("Test User"));
+                .andExpect(jsonPath("$.documents[0].uploadedBy").value("Test User"))
+                .andExpect(jsonPath("$.history.length()").value(2))
+                .andExpect(jsonPath("$.history[1].kind").value("DOCUMENT_ADDED"))
+                .andExpect(jsonPath("$.history[1].note").value("plumber-invoice.pdf"))
+                .andExpect(jsonPath("$.history[1].actor.fullName").value("Test User"));
 
         String link = getAs(adjusterToken(), "/api/claims/" + claimId + "/attachments/" + id + "/download")
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -114,7 +118,9 @@ class AttachmentIntegrationTests extends ApiTestSupport {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("This file isn't a real PDF, so it was removed"));
 
-        getAs(customer, "/api/claims/" + claimId).andExpect(jsonPath("$.documents.length()").value(0));
+        getAs(customer, "/api/claims/" + claimId)
+                .andExpect(jsonPath("$.documents.length()").value(0))
+                .andExpect(jsonPath("$.history.length()").value(1));
         getAs(customer, "/api/claims/" + claimId + "/attachments/" + id + "/download")
                 .andExpect(status().isNotFound());
     }
@@ -267,7 +273,12 @@ class AttachmentIntegrationTests extends ApiTestSupport {
 
         getAs(customer, "/api/claims/" + claimId)
                 .andExpect(jsonPath("$.documents.length()").value(1))
-                .andExpect(jsonPath("$.documents[0].id").value(keep));
+                .andExpect(jsonPath("$.documents[0].id").value(keep))
+                // Submitted, two documents added, one removed
+                .andExpect(jsonPath("$.history.length()").value(4))
+                .andExpect(jsonPath("$.history[3].kind").value("DOCUMENT_REMOVED"))
+                .andExpect(jsonPath("$.history[3].note").value("kitchen.png"))
+                .andExpect(jsonPath("$.history[3].actor.role").value("CUSTOMER"));
         getAs(customer, "/api/claims/" + claimId + "/attachments/" + id + "/download")
                 .andExpect(status().isNotFound());
         assertThat(stored("claims/" + claimId + "/" + id)).isFalse();

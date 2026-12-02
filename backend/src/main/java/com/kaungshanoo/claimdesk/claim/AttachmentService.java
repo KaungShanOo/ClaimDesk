@@ -29,6 +29,7 @@ public class AttachmentService {
     static final Duration DOWNLOAD_LINK_TTL = Duration.ofMinutes(5);
 
     private final AttachmentRepository attachments;
+    private final ClaimEventRepository events;
     private final ClaimService claims;
     private final UserRepository users;
     private final FileStorage storage;
@@ -38,6 +39,7 @@ public class AttachmentService {
 
     public AttachmentService(
             AttachmentRepository attachments,
+            ClaimEventRepository events,
             ClaimService claims,
             UserRepository users,
             FileStorage storage,
@@ -45,6 +47,7 @@ public class AttachmentService {
             DeletedFiles deletedFiles,
             Clock clock) {
         this.attachments = attachments;
+        this.events = events;
         this.claims = claims;
         this.users = users;
         this.storage = storage;
@@ -73,7 +76,10 @@ public class AttachmentService {
         return new UploadTicket(attachment.getId(), upload.url(), upload.headers(), clock.instant().plus(UPLOAD_LINK_TTL));
     }
 
-    /** Called after the browser's upload finishes. Verifies the stored file and makes it visible, or deletes it. */
+    /**
+     * Called after the browser's upload finishes. Verifies the stored file and makes it visible, noting it in the
+     * claim's history, or deletes it.
+     */
     @Transactional(noRollbackFor = InvalidUploadException.class)
     public AttachmentResponse complete(CurrentUser user, UUID claimId, UUID attachmentId) {
         Claim claim = claims.findVisible(user, claimId);
@@ -93,6 +99,7 @@ public class AttachmentService {
         }
         requireRoom(claim);
         attachment.markAvailable();
+        events.save(claim.documentAdded(attachment.getUploadedBy(), attachment.getFileName(), clock.instant()));
         return thumbnails.describe(attachment);
     }
 
@@ -108,7 +115,10 @@ public class AttachmentService {
                 clock.instant().plus(DOWNLOAD_LINK_TTL));
     }
 
-    /** The customer removes a document before review starts. Its file goes once the removal commits. */
+    /**
+     * The customer removes a document before review starts, noted in the claim's history. Its file goes once the
+     * removal commits.
+     */
     @Transactional
     public void delete(CurrentUser user, UUID claimId, UUID attachmentId) {
         Claim claim = claims.findVisible(user, claimId);
@@ -117,6 +127,8 @@ public class AttachmentService {
                 .orElseThrow(() -> new NotFoundException("Document not found"));
         claim.requireCustomerCanChange("Documents can be removed");
         attachments.delete(attachment);
+        events.save(claim.documentRemoved(
+                users.getReferenceById(user.id()), attachment.getFileName(), clock.instant()));
         deletedFiles.afterCommit(List.of(attachment));
     }
 

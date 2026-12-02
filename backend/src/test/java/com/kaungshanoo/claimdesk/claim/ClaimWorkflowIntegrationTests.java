@@ -15,6 +15,8 @@ import com.kaungshanoo.claimdesk.ApiTestSupport;
 import com.kaungshanoo.claimdesk.user.UserRepository;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,6 +75,7 @@ class ClaimWorkflowIntegrationTests extends ApiTestSupport {
         detail(customer, id)
                 .andExpect(jsonPath("$.status").value("APPROVED"))
                 .andExpect(jsonPath("$.history.length()").value(3))
+                .andExpect(jsonPath("$.history[0].kind").value("STATUS_CHANGED"))
                 .andExpect(jsonPath("$.history[0].toStatus").value("SUBMITTED"))
                 .andExpect(jsonPath("$.history[0].actor.role").value("CUSTOMER"))
                 .andExpect(jsonPath("$.history[1].fromStatus").value("SUBMITTED"))
@@ -149,6 +152,8 @@ class ClaimWorkflowIntegrationTests extends ApiTestSupport {
              "description": "Checked bag lost on the connecting flight to Lisbon; airline report attached."}
             """.formatted(LocalDate.now().minusDays(6));
 
+    static final DateTimeFormatter LONG_DATE = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
+
     ResultActions edit(String token, String claimId, String json) throws Exception {
         return mvc.perform(put("/api/claims/" + claimId).header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content(json));
@@ -171,8 +176,21 @@ class ClaimWorkflowIntegrationTests extends ApiTestSupport {
                 .andExpect(jsonPath("$.description").value(
                         "Checked bag lost on the connecting flight to Lisbon; airline report attached."))
                 .andExpect(jsonPath("$.status").value("SUBMITTED"))
-                .andExpect(jsonPath("$.editable").value(true));
-        detail(adjuster, id).andExpect(jsonPath("$.amountClaimed").value(710));
+                .andExpect(jsonPath("$.editable").value(true))
+                .andExpect(jsonPath("$.history.length()").value(2))
+                .andExpect(jsonPath("$.history[1].kind").value("EDITED"))
+                .andExpect(jsonPath("$.history[1].note").value(
+                        "Incident date: %s → %s\nAmount claimed: $620.50 → $710.00\nDescription changed".formatted(
+                                LONG_DATE.format(LocalDate.now().minusDays(5)),
+                                LONG_DATE.format(LocalDate.now().minusDays(6)))))
+                .andExpect(jsonPath("$.history[1].actor.role").value("CUSTOMER"));
+        // Adjusters see the edit too
+        detail(adjuster, id)
+                .andExpect(jsonPath("$.amountClaimed").value(710))
+                .andExpect(jsonPath("$.history[1].kind").value("EDITED"));
+
+        // Saving again with nothing changed adds nothing
+        edit(customer, id, CORRECTED).andExpect(status().isOk()).andExpect(jsonPath("$.history.length()").value(2));
     }
 
     @Test

@@ -3,7 +3,7 @@
     <li v-for="event in history" :key="event.id" class="mb-6 ml-6 last:mb-0">
       <span
         class="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full border-2 border-white"
-        :class="dot[event.toStatus]"
+        :class="event.kind === 'STATUS_CHANGED' ? dot[event.toStatus] : 'bg-sky-500'"
       ></span>
       <p class="text-sm font-medium text-slate-900">{{ describe(event) }}</p>
       <p class="text-xs text-slate-500">
@@ -41,7 +41,18 @@ const verbs: Record<ClaimStatus, string> = {
   REJECTED: 'Claim rejected',
 }
 
-// Taking over a review keeps the status; only adjusters see these entries
-const describe = (event: ClaimEvent) =>
-  event.fromStatus === event.toStatus ? 'Review taken over' : verbs[event.toStatus]
+const describe = (event: ClaimEvent) => {
+  switch (event.kind) {
+    case 'TAKEN_OVER': // only adjusters see these
+      return 'Review taken over'
+    case 'EDITED':
+      return 'Claim details edited'
+    case 'DOCUMENT_ADDED':
+      return 'Document added'
+    case 'DOCUMENT_REMOVED':
+      return 'Document removed'
+    default:
+      return verbs[event.toStatus]
+  }
+}
 </script>

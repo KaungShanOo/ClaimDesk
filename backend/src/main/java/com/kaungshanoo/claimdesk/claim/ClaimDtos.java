@@ -76,11 +76,22 @@ public final class ClaimDtos {
     public record ActorSummary(String fullName, Role role) {}
 
     public record ClaimEventResponse(
-            UUID id, ClaimStatus fromStatus, ClaimStatus toStatus, String note, ActorSummary actor, Instant at) {
+            UUID id,
+            @Schema(description = "What happened. Only `STATUS_CHANGED` changes the status: the others keep it, so "
+                            + "`fromStatus` and `toStatus` are both the status at the time")
+                    ClaimEventKind kind,
+            ClaimStatus fromStatus,
+            ClaimStatus toStatus,
+            @Schema(description = "A status change's reason, what an edit changed (one change per line), or the "
+                            + "file name of a document added or removed")
+                    String note,
+            ActorSummary actor,
+            Instant at) {
         static ClaimEventResponse from(ClaimEvent event) {
             var actor = event.getActor();
             return new ClaimEventResponse(
                     event.getId(),
+                    event.getKind(),
                     event.getFromStatus(),
                     event.getToStatus(),
                     event.getNote(),

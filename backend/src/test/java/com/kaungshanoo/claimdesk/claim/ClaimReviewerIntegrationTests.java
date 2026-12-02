@@ -105,6 +105,7 @@ class ClaimReviewerIntegrationTests extends ApiTestSupport {
                 .andExpect(jsonPath("$.reviewer.fullName").value("Adjuster B"))
                 .andExpect(jsonPath("$.status").value("IN_REVIEW"))
                 .andExpect(jsonPath("$.canTakeOver").value(false))
+                .andExpect(jsonPath("$.history[2].kind").value("TAKEN_OVER"))
                 .andExpect(jsonPath("$.history[2].note").value("Took over the review from Adjuster A"))
                 .andExpect(jsonPath("$.history[2].actor.fullName").value("Adjuster B"));
 

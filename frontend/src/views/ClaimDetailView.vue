@@ -65,8 +65,8 @@
         :documents="claim.documents"
         :can-upload="canUpload"
         :can-remove="claim.editable"
-        @uploaded="claim.documents.push($event)"
-        @removed="(id) => (claim!.documents = claim!.documents.filter((d) => d.id !== id))"
+        @uploaded="onDocumentAdded"
+        @removed="onDocumentRemoved"
       />
 
       <section class="mt-8">
@@ -85,7 +85,7 @@ import ClaimDocuments from '@/components/claims/ClaimDocuments.vue'
 import ClaimHistory from '@/components/claims/ClaimHistory.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import CustomerClaimActions from '@/components/claims/CustomerClaimActions.vue'
-import { CLAIM_TYPES, getClaim, type ClaimDetail } from '@/api/claims'
+import { CLAIM_TYPES, getClaim, type Attachment, type ClaimDetail } from '@/api/claims'
 import { ApiError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { formatDate, formatMoney } from '@/utils/format'
@@ -101,14 +101,45 @@ const canUpload = computed(
   () => !auth.isAdjuster && !!claim.value && !['APPROVED', 'REJECTED'].includes(claim.value.status),
 )
 
+// Each load gets a number, so a slow reply never overwrites a newer one
+let latestLoad = 0
+
+/**
+ * Reloads the claim in place, without the loading state, after a change made from this page: the server records
+ * it in the history, so the page shows that too. If reloading fails, the page keeps what it shows.
+ */
+async function refresh() {
+  const load = ++latestLoad
+  try {
+    const fresh = await getClaim(props.id)
+    if (load === latestLoad && fresh.id === claim.value?.id) claim.value = fresh
+  } catch {
+    // the change itself succeeded and already shows; the history catches up on the next visit
+  }
+}
+
+// Show the change at once, then reload for its history entry
+function onDocumentAdded(document: Attachment) {
+  claim.value?.documents.push(document)
+  void refresh()
+}
+
+function onDocumentRemoved(id: string) {
+  if (claim.value) claim.value.documents = claim.value.documents.filter((d) => d.id !== id)
+  void refresh()
+}
+
 watch(
   () => props.id,
   async (id) => {
+    const load = ++latestLoad
     claim.value = null
     error.value = ''
     try {
-      claim.value = await getClaim(id)
+      const loaded = await getClaim(id)
+      if (load === latestLoad) claim.value = loaded
     } catch (e) {
+      if (load !== latestLoad) return
       error.value =
         e instanceof ApiError && (e.status === 404 || e.status === 400)
           ? "We couldn't find that claim."

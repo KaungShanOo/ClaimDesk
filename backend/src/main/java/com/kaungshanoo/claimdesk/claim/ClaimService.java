@@ -147,16 +147,18 @@ public class ClaimService {
         return detail(user, claim);
     }
 
-    /** The customer corrects their claim before review starts. */
+    /** The customer corrects their claim before review starts; what changed goes in its history. */
     @Transactional
     public ClaimDetailResponse update(CurrentUser user, UUID id, CreateClaimRequest request) {
         Claim claim = findVisible(user, id);
         claim.updateDetails(
-                request.type(),
-                request.incidentDate(),
-                request.description().trim(),
-                request.amountClaimed(),
-                clock.instant());
+                        request.type(),
+                        request.incidentDate(),
+                        request.description().trim(),
+                        request.amountClaimed(),
+                        users.getReferenceById(user.id()),
+                        clock.instant())
+                .ifPresent(events::save);
         // Flush now so an adjuster starting the review at the same moment surfaces as a conflict here
         claims.saveAndFlush(claim);
         return detail(user, claim);
