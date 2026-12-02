@@ -58,6 +58,13 @@
             "description" : "Invalid fields"
           },
           "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Wrong email or password (the same answer for both)"
           }
         },
@@ -81,7 +88,14 @@
             "description" : "The user"
           },
           "401" : {
-            "description" : "Missing or expired token"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing or expired token, or the account no longer exists"
           }
         },
         "summary" : "The signed-in user",
@@ -220,6 +234,13 @@
             "description" : "Unknown status or type"
           },
           "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Missing or expired token"
           }
         },
@@ -261,9 +282,23 @@
             "description" : "Invalid fields"
           },
           "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Missing or expired token"
           },
           "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Not a customer"
           }
         },
@@ -316,9 +351,23 @@
             "description" : "Unsupported type, or too large"
           },
           "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Missing or expired token"
           },
           "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Not a customer"
           },
           "404" : {
@@ -379,9 +428,23 @@
             "description" : "The document, now on the claim"
           },
           "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Missing or expired token"
           },
           "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Not a customer"
           },
           "404" : {
@@ -452,6 +515,13 @@
             "description" : "Download link"
           },
           "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Missing or expired token"
           },
           "404" : {
@@ -494,6 +564,13 @@
             "description" : "The claim"
           },
           "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Missing or expired token"
           },
           "404" : {
@@ -556,9 +633,23 @@
             "description" : "Invalid fields, or a rejection without a note"
           },
           "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Missing or expired token"
           },
           "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
             "description" : "Not an adjuster"
           },
           "404" : {
