@@ -1,0 +1,81 @@
+# AWS SAM template: the documents bucket and the thumbnail function it triggers.
+#   sam build --use-container   # builds Pillow for Lambda's Linux (arm64), not your machine
+#   sam deploy --guided
+# The free live demo stores files in Cloudflare R2, which has no Lambda triggers, so this runs on AWS only.
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: ClaimDesk claim documents with JPEG thumbnails for uploaded photos
+
+Parameters:
+  BucketName:
+    Type: String
+    Description: Name for the documents bucket (globally unique)
+
+Resources:
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName:
+        Ref: BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  ThumbnailFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: handler.handler
+      Runtime: python3.13
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 30
+      Environment:
+        Variables:
+          THUMBNAIL_MAX_SIDE: "320"
+      # Least privilege: read uploads, write and delete only thumbnails. Bucket ARNs are built from the parameter
+      # rather than the bucket resource, which would make a circular dependency with the bucket's trigger.
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource:
+                Fn::Sub: arn:aws:s3:::${BucketName}/claims/*
+            - Effect: Allow
+              Action: [s3:PutObject, s3:DeleteObject]
+              Resource:
+                Fn::Sub: arn:aws:s3:::${BucketName}/thumbnails/*
+      # Only the claims/ prefix triggers it, so the thumbnails it writes can't trigger it again
+      Events:
+        Uploaded:
+          Type: S3
+          Properties:
+            Bucket:
+              Ref: DocumentsBucket
+            Events: s3:ObjectCreated:*
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: claims/
+        Removed:
+          Type: S3
+          Properties:
+            Bucket:
+              Ref: DocumentsBucket
+            Events: s3:ObjectRemoved:*
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: claims/
+
+Outputs:
+  BucketName:
+    Value:
+      Ref: DocumentsBucket
+  ThumbnailFunctionArn:
+    Value:
+      Fn::GetAtt: [ThumbnailFunction, Arn]

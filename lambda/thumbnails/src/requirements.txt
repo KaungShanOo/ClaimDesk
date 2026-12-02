@@ -1,0 +1,2 @@
+# Bundled with the function. boto3 comes with the Lambda Python runtime.
+pillow==13.0.0
