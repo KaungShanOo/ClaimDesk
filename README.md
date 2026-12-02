@@ -77,7 +77,7 @@ cd backend && DEMO_ENABLED=true ./mvnw spring-boot:run  # API on http://localhos
 cd frontend && npm install && npm run dev   # App on http://localhost:5173 (proxies /api to the backend)
 ```
 
-The home page shows a green "API is up" dot when the frontend can reach the backend.
+The home page shows a green "Server is up" dot when the frontend can reach the backend.
 
 `DEMO_ENABLED=true` creates three demo accounts and five sample claims in different states (password `demo-password`, or set `DEMO_PASSWORD`), and the login page shows one-click buttons for them:
 
@@ -89,7 +89,7 @@ The home page shows a green "API is up" dot when the frontend can reach the back
 
 ## API
 
-Interactive docs (Swagger UI, with "Try it out") are at `/docs/index.html` in the app, from [`frontend/public/docs/openapi.json`](frontend/public/docs/openapi.json). Click **Authorize** and paste a token from `POST /api/auth/login`.
+Interactive docs (Swagger UI, with "Try it out") are at `/docs/index.html` in the app, from [`frontend/public/docs/openapi.json`](frontend/public/docs/openapi.json). Click **Authorize** and paste a token from `POST /api/auth/login`. The header links to them only on the public demo, where people look at the project; customers and adjusters of a real deployment have no use for them. Locally, open `/docs/index.html` directly.
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
@@ -98,7 +98,7 @@ Interactive docs (Swagger UI, with "Try it out") are at `/docs/index.html` in th
 | `POST` | `/api/auth/logout` | Public | Deletes the session cookie |
 | `GET` | `/api/auth/me` | Signed in | The current user |
 | `POST` | `/api/claims` | Customers | Submit a claim; starts as `SUBMITTED` |
-| `GET` | `/api/claims` | Signed in | Customers: their own claims. Adjusters: all claims, filtered by `status`, `type` and `search` (reference, customer name or email). Paged with `page` and `size` (max 50) |
+| `GET` | `/api/claims` | Signed in | Customers: their own claims. Adjusters: all claims, filtered by `status`, `type` and `search` (reference, customer name or email). Sorted by `sort` (`SUBMITTED`, `REFERENCE`, `CUSTOMER`, `TYPE`, `INCIDENT_DATE`, `AMOUNT`, `STATUS` or `REVIEWER`) and `direction` (`ASC` or `DESC`), newest first by default. Paged with `page` and `size` (max 50) |
 | `GET` | `/api/claims/summary` | Adjusters | Queue counts: new claims, claims in review, and new ones waiting more than 2 days |
 | `GET` | `/api/claims/{id}` | Owner or adjuster | One claim, with its full history, the statuses the viewer may move it to, and whether they may edit it |
 | `PUT` | `/api/claims/{id}` | Claim owner | Edit the claim while it's `SUBMITTED` |
@@ -130,13 +130,14 @@ cd backend && ./mvnw test -Dtest=OpenApiSpecTests -Dopenapi.write=true
 
 - [x] Project setup: Spring Boot API, Vue app, PostgreSQL, CI
 - [x] Accounts: sign-up and login with JWT; customer and adjuster roles
-- [x] Claims: customers submit and track claims; adjusters list, filter and review them
+- [x] Claims: customers submit and track claims; adjusters list, filter, sort and review them
 - [x] Claim workflow: Submitted → In review → Approved / Rejected, with a full change history
 - [x] Documents: upload photos and PDFs straight to S3; the server verifies each file's real contents
 - [x] Image thumbnails with a Python Lambda triggered by S3 uploads (built and tested; runs on AWS, not in the free demo)
 - [x] Notifications: email on submission and every status change, through a transactional outbox
 - [x] Live demo with demo logins on free hosting (Vercel, Render, Neon, Cloudflare R2; see [docs/DEPLOY.md](docs/DEPLOY.md))
 - [x] API docs (OpenAPI), architecture diagram
+- [x] Day/Night mode: follows the system setting until the user picks one
 
 ## Claim workflow
 
@@ -201,6 +202,7 @@ POST /transitions ──▶ one transaction: update claim + add history event + 
 - **Stateless JWT auth in an `HttpOnly` cookie.** The API signs short-lived (1 hour) HS256 tokens and keeps no sessions. Browsers get the token as an `HttpOnly; Secure; SameSite=Strict` cookie scoped to `/api`, so a script injected into the page (XSS) can't read it; the frontend never sees the token. Because browsers send cookies by themselves, changes made with the cookie also need an `X-Requested-With` header, which other sites can't add without a CORS preflight the API never approves (CSRF). API clients and the API docs use the same token as an `Authorization: Bearer` header instead.
 - **Other customers' claims return 404, not 403.** A customer asking for someone else's claim gets the same answer as for a claim that doesn't exist, so claim IDs can't be probed.
 - **One query per page of claims.** The claim list loads each claim's customer in the same query (`@EntityGraph`) instead of one extra query per row, and the database has indexes for the two list views: a customer's claims, and the adjuster queue by status.
+- **The claim list is sorted by the database, not the browser.** The adjuster queue shows 20 claims a page, so sorting in the browser would only reorder the page on screen. The API sorts before paging, by a fixed list of columns so a request can't sort by arbitrary properties. Ties are broken newest first, so claims don't jump between pages, and claims without a reviewer come last either way. The sort is in the URL like the filters, so a sorted view can be bookmarked.
 - **Readable claim numbers.** Claims have a UUID for the API and a separate `CLM-000042` reference from a database sequence for people to quote.
 - **The workflow lives in the domain model.** `ClaimStatus` defines which moves are allowed and `Claim.moveTo` enforces them, so no code path can skip review or reopen a decision. The API returns the allowed next statuses, and the UI only offers those, so the rules exist in one place.
 - **Two adjusters can't overwrite each other.** A claim that's already decided rejects a second decision with a 409, and optimistic locking (`@Version`) catches two changes made at the same moment. A test proves the lock by saving a stale copy of a claim.
