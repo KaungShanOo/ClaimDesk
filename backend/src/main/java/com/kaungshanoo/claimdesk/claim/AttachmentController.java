@@ -1,5 +1,8 @@
 package com.kaungshanoo.claimdesk.claim;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.kaungshanoo.claimdesk.claim.AttachmentDtos.AttachmentResponse;
 import com.kaungshanoo.claimdesk.claim.AttachmentDtos.DownloadLink;
 import com.kaungshanoo.claimdesk.claim.AttachmentDtos.UploadRequest;
@@ -21,6 +24,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/claims/{claimId}/attachments")
+@Tag(
+        name = "Documents",
+        description = "Photos and PDFs on a claim. The browser uploads straight to storage with a signed link, "
+                + "then asks the API to verify the file.")
 public class AttachmentController {
 
     private final AttachmentService attachments;
@@ -30,6 +37,15 @@ public class AttachmentController {
     }
 
     /** Step 1: get a signed upload link. Only the customer who owns the claim can upload. */
+    @Operation(
+            summary = "Get a signed upload link",
+            description = "Claim owner only. One PDF, PNG or JPEG of at most 10 MB. PUT the file to `url` with "
+                    + "exactly the given `headers` within 10 minutes, then call complete.")
+    @ApiResponse(responseCode = "201", description = "Upload link")
+    @ApiResponse(responseCode = "400", description = "Unsupported type, or too large")
+    @ApiResponse(responseCode = "403", description = "Not a customer")
+    @ApiResponse(responseCode = "404", description = "No such claim, or it belongs to another customer")
+    @ApiResponse(responseCode = "409", description = "The claim is decided, or already has the most documents allowed")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('CUSTOMER')")
@@ -39,6 +55,17 @@ public class AttachmentController {
     }
 
     /** Step 2, after the browser has PUT the file: verify it and make it visible. */
+    @Operation(
+            summary = "Verify an uploaded file and add it to the claim",
+            description = "Checks the stored size and the file's first bytes against the declared type. A file "
+                    + "that fails is deleted.")
+    @ApiResponse(responseCode = "200", description = "The document, now on the claim")
+    @ApiResponse(responseCode = "403", description = "Not a customer")
+    @ApiResponse(responseCode = "404", description = "No such claim or upload")
+    @ApiResponse(
+            responseCode = "409",
+            description = "The file hasn't arrived yet, the claim is decided, or it has the most documents allowed")
+    @ApiResponse(responseCode = "422", description = "The file's size or contents don't match; it was deleted")
     @PostMapping("/{attachmentId}/complete")
     @PreAuthorize("hasRole('CUSTOMER')")
     AttachmentResponse complete(
@@ -46,6 +73,9 @@ public class AttachmentController {
         return attachments.complete(CurrentUser.from(jwt), claimId, attachmentId);
     }
 
+    @Operation(summary = "Get a download link", description = "Claim owner or adjusters. The link expires in 5 minutes.")
+    @ApiResponse(responseCode = "200", description = "Download link")
+    @ApiResponse(responseCode = "404", description = "No such claim or document")
     @GetMapping("/{attachmentId}/download")
     DownloadLink download(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID claimId, @PathVariable UUID attachmentId) {
         return attachments.download(CurrentUser.from(jwt), claimId, attachmentId);

@@ -6,6 +6,33 @@ An insurance claims app: customers submit claims with photos and documents, and 
 
 > Work in progress. See the [roadmap](#roadmap).
 
+## Architecture
+
+```mermaid
+flowchart LR
+    browser["Browser<br/>Vue 3 app"]
+    vercel["Vercel<br/>static app and API docs"]
+    storage[("S3-compatible storage<br/>R2 in the demo, moto locally")]
+    smtp["SMTP<br/>Mailpit locally"]
+
+    subgraph render["Render (Docker)"]
+        api["Spring Boot API<br/>JWT auth, claim workflow"]
+        jobs["Background jobs<br/>email outbox, nightly demo reset"]
+    end
+
+    db[("PostgreSQL<br/>Neon in the demo")]
+
+    browser -- "pages" --> vercel
+    vercel -- "/api/* forwarded" --> api
+    browser -- "files: PUT and GET<br/>with signed links" --> storage
+    api -- "signs links, checks<br/>uploaded files" --> storage
+    api -- "claims, history,<br/>outbox rows" --> db
+    jobs -- "due emails<br/>(SKIP LOCKED)" --> db
+    jobs --> smtp
+```
+
+The browser talks to one origin: Vercel serves the app and forwards `/api/*` to the backend, so there's no CORS setup for the API. Files are the exception: they go straight between the browser and storage through short-lived signed links, so they never pass through the API server.
+
 ## Tech stack
 
 | Area | Technology |
@@ -14,6 +41,7 @@ An insurance claims app: customers submit claims with photos and documents, and 
 | Frontend | Vue 3, TypeScript, Vue Router, Pinia, Tailwind CSS, Vite |
 | Cloud | AWS S3 (AWS SDK v2; moto emulator locally). Email over SMTP (Mailpit locally). Planned: Lambda (Python) |
 | Quality | JUnit 5, Testcontainers, Vitest, ESLint, GitHub Actions |
+| API docs | OpenAPI 3.1 (springdoc, generated in a test), Swagger UI |
 
 ## Run locally
 
@@ -38,6 +66,8 @@ The home page shows a green "API is up" dot when the frontend can reach the back
 
 ## API
 
+Interactive docs (Swagger UI, with "Try it out") are at `/docs/index.html` in the app, from [`frontend/public/docs/openapi.json`](frontend/public/docs/openapi.json). Click **Authorize** and paste a token from `POST /api/auth/login`.
+
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/register` | Public | Create a customer account; returns a token |
@@ -52,13 +82,19 @@ The home page shows a green "API is up" dot when the frontend can reach the back
 | `GET` | `/api/claims/{id}/attachments/{attachmentId}/download` | Owner or adjuster | A download link that expires in 5 minutes |
 | `GET` | `/api/ping` | Public | Liveness check |
 
-Errors use the standard problem format (RFC 9457), with per-field messages for validation errors.
+Errors from the API use the standard problem format (RFC 9457), with per-field messages for validation errors. A missing or expired token gets a bare `401` and a wrong role a `403` from Spring Security.
 
 ## Tests
 
 ```bash
 cd backend && ./mvnw verify        # unit + integration tests (needs Docker for Testcontainers)
 cd frontend && npx vitest run      # component tests
+```
+
+The API spec is generated from the code by a test, which fails if the committed spec is out of date. After changing an endpoint, update it with:
+
+```bash
+cd backend && ./mvnw test -Dtest=OpenApiSpecTests -Dopenapi.write=true
 ```
 
 ## Roadmap
@@ -71,7 +107,7 @@ cd frontend && npx vitest run      # component tests
 - [ ] Image thumbnails with a Python Lambda triggered by S3 uploads
 - [x] Notifications: email on submission and every status change, through a transactional outbox
 - [ ] Live demo with demo logins (deployment ready: see [docs/DEPLOY.md](docs/DEPLOY.md))
-- [ ] API docs (OpenAPI), architecture diagram
+- [x] API docs (OpenAPI), architecture diagram
 
 ## Claim workflow
 
@@ -119,4 +155,5 @@ POST /transitions ──▶ one transaction: update claim + add history event + 
 - **Free to develop.** Locally and in CI, S3 is the [moto](https://github.com/getmoto/moto) emulator in Docker: no AWS account or token needed. The same code talks to real S3 by leaving `S3_ENDPOINT` empty. (moto doesn't check signatures, so the tests assert what gets signed; real S3 enforces it.)
 - **Emails go through a transactional outbox.** The email is a row saved in the same transaction as the claim change, so it exists only if the change was committed, and a slow or broken mail server never fails or slows an adjuster's action. A background job sends due rows and retries failures with backoff. Rows are claimed with `FOR UPDATE SKIP LOCKED`, so several server instances never send the same email twice; a test runs two senders at once and checks 45 emails arrive exactly once (with the locking removed, 90 arrive).
 - **Runs on free hosting.** The demo targets Render's free plan (512 MB, 0.1 CPU). The Docker image uses class data sharing, trained during the build, plus the quick JIT compiler, which cut Spring's context setup at 0.1 CPU from 132 s to 33 s. It runs in about 290 MB. The frontend explains the wake-up wait instead of looking broken. A nightly job resets the demo data.
+- **API docs can't drift, and cost the server nothing.** springdoc is a test-only dependency: a test boots the app, generates the OpenAPI spec and compares it with the committed copy, so CI fails if an endpoint changes without its docs. The deployed server doesn't scan controllers at startup, which matters at 0.1 CPU, and the docs page is a static file on Vercel that stays up while the backend sleeps.
 - **Flyway owns the schema.** Hibernate only validates entities against it, so every schema change is a reviewed SQL migration.
