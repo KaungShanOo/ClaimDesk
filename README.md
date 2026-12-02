@@ -8,6 +8,26 @@ An insurance claims app: customers submit claims with photos and documents, and 
 
 > The demo runs on free hosting that sleeps when idle, so the first visit can take a minute or two to wake the server. Demo data resets every night.
 
+## 2-minute tour
+
+**Try it.** On the [demo](https://claimdesk-kso.vercel.app), click **Log in**, then:
+
+1. **Adjuster:** open a claim that's still **Submitted**, such as `CLM-000001`, click **Start review**, then **Reject** it. A reason is required. The demo is shared and resets nightly, so if someone already decided that claim today, pick another open one.
+2. **Customer:** open the same claim to see the decision and its reason in the history. On an open claim, click **Add documents**, upload a PDF or photo, then **Download** it.
+
+**Read the code.** Each feature links to where it's built and to the test that proves it.
+
+| Feature | Code | Proved by |
+| --- | --- | --- |
+| Workflow rules live in the domain model, so no code path can skip review or reopen a decision | [`ClaimStatus`](backend/src/main/java/com/kaungshanoo/claimdesk/claim/ClaimStatus.java), [`Claim.moveTo`](backend/src/main/java/com/kaungshanoo/claimdesk/claim/Claim.java) | [`ClaimWorkflowIntegrationTests`](backend/src/test/java/com/kaungshanoo/claimdesk/claim/ClaimWorkflowIntegrationTests.java) |
+| Two adjusters can't overwrite each other (optimistic locking) | [`Claim`](backend/src/main/java/com/kaungshanoo/claimdesk/claim/Claim.java) (`@Version`) | `savingAStaleCopyOfAClaimIsRefused` in the same test class |
+| Emails through a transactional outbox, sent exactly once by several servers (`FOR UPDATE SKIP LOCKED`) | [`NotificationRepository`](backend/src/main/java/com/kaungshanoo/claimdesk/notification/NotificationRepository.java), [`NotificationSender`](backend/src/main/java/com/kaungshanoo/claimdesk/notification/NotificationSender.java) | `concurrentSendersDeliverEachEmailExactlyOnce` in [`NotificationIntegrationTests`](backend/src/test/java/com/kaungshanoo/claimdesk/notification/NotificationIntegrationTests.java): two senders, 45 emails, each delivered once |
+| Files go straight from the browser to S3; the server checks their real contents | [`AttachmentService`](backend/src/main/java/com/kaungshanoo/claimdesk/claim/AttachmentService.java), [`FileType`](backend/src/main/java/com/kaungshanoo/claimdesk/claim/FileType.java) | `aProgramDisguisedAsAPdfIsRejectedAndDeleted` in [`AttachmentIntegrationTests`](backend/src/test/java/com/kaungshanoo/claimdesk/claim/AttachmentIntegrationTests.java) |
+| Login in an `HttpOnly` cookie, with a CSRF guard | [`SessionCookie`](backend/src/main/java/com/kaungshanoo/claimdesk/auth/SessionCookie.java), [`BearerOrCookieTokenResolver`](backend/src/main/java/com/kaungshanoo/claimdesk/config/BearerOrCookieTokenResolver.java) | [`CookieAuthIntegrationTests`](backend/src/test/java/com/kaungshanoo/claimdesk/auth/CookieAuthIntegrationTests.java) |
+| Python Lambda that makes privacy-safe photo thumbnails and can't trigger itself | [`handler.py`](lambda/thumbnails/src/handler.py), [`template.yaml`](lambda/thumbnails/template.yaml) | [`test_handler.py`](lambda/thumbnails/tests/test_handler.py) |
+
+The reasoning behind each choice is under [Design decisions](#design-decisions).
+
 ## Architecture
 
 ```mermaid
