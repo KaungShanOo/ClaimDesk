@@ -16,7 +16,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Spring Security answers 401 and 403 itself, before any controller runs, so {@code ApiExceptionHandler} never sees
+ * Spring Security answers 401 and 403 itself (and {@link RateLimitFilter} answers 429), before any controller runs, so {@code ApiExceptionHandler} never sees
  * them. This gives them the same problem body (RFC 9457) as every other error, so clients handle one error format.
  */
 public class SecurityProblemResponses implements AuthenticationEntryPoint, AccessDeniedHandler {
@@ -43,6 +43,11 @@ public class SecurityProblemResponses implements AuthenticationEntryPoint, Acces
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex)
             throws IOException {
         write(response, HttpStatus.FORBIDDEN, "Your account can't do this.");
+    }
+
+    /** For {@link RateLimitFilter}, which also runs before any controller. */
+    public void tooManyRequests(HttpServletResponse response) throws IOException {
+        write(response, HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Wait a moment and try again.");
     }
 
     private void write(HttpServletResponse response, HttpStatus status, String detail) throws IOException {
