@@ -5,6 +5,7 @@ import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimEventResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.CreateClaimRequest;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.PageResponse;
+import com.kaungshanoo.claimdesk.claim.ClaimDtos.QueueSummary;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.TransitionRequest;
 import com.kaungshanoo.claimdesk.user.Role;
 import com.kaungshanoo.claimdesk.user.UserRepository;
@@ -12,6 +13,8 @@ import com.kaungshanoo.claimdesk.web.CurrentUser;
 import com.kaungshanoo.claimdesk.web.InvalidFieldException;
 import com.kaungshanoo.claimdesk.web.NotFoundException;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Set;
@@ -26,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class ClaimService {
 
     static final int MAX_PAGE_SIZE = 50;
+
+    /** A new claim nobody has started reviewing after this many days is flagged in the adjuster queue. */
+    static final int WAITING_ALERT_DAYS = 2;
 
     private final ClaimRepository claims;
     private final ClaimEventRepository events;
@@ -90,6 +96,17 @@ public class ClaimService {
                 Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("reference")));
         return PageResponse.from(claims.findAll(spec, pageable).map(ClaimResponse::from));
+    }
+
+    /** Adjusters only (the controller checks): what's waiting in the queue. */
+    @Transactional(readOnly = true)
+    public QueueSummary summary() {
+        Instant cutoff = clock.instant().minus(Duration.ofDays(WAITING_ALERT_DAYS));
+        return new QueueSummary(
+                claims.countByStatus(ClaimStatus.SUBMITTED),
+                claims.countByStatus(ClaimStatus.IN_REVIEW),
+                claims.countByStatusAndCreatedAtBefore(ClaimStatus.SUBMITTED, cutoff),
+                WAITING_ALERT_DAYS);
     }
 
     /** Another customer's claim looks exactly like a missing one, so IDs can't be probed. */

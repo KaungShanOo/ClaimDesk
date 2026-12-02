@@ -100,6 +100,17 @@ export function claimQuery(filters: ClaimFilters, size = 20): string {
 export const listClaims = (filters: ClaimFilters = {}, size = 20) =>
   api<Page<Claim>>(`/claims?${claimQuery(filters, size)}`)
 
+/** The adjuster queue at a glance (adjusters only). */
+export interface QueueSummary {
+  submitted: number
+  inReview: number
+  /** New claims nobody has started reviewing for more than `waitingAlertDays` days */
+  waitingTooLong: number
+  waitingAlertDays: number
+}
+
+export const getQueueSummary = () => api<QueueSummary>('/claims/summary')
+
 export const getClaim = (id: string) => api<ClaimDetail>(`/claims/${encodeURIComponent(id)}`)
 
 export const moveClaim = (id: string, status: ClaimStatus, note: string) =>

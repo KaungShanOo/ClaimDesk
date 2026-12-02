@@ -243,4 +243,46 @@ class ClaimWorkflowIntegrationTests extends ApiTestSupport {
                 .isInstanceOf(ObjectOptimisticLockingFailureException.class);
         detail(adjuster, id).andExpect(jsonPath("$.status").value("IN_REVIEW"));
     }
+
+    /** Counts from the queue summary. Tests share one database, so they compare counts before and after. */
+    record Counts(int submitted, int inReview, int waitingTooLong) {}
+
+    Counts summary() throws Exception {
+        String body = detail(adjusterToken(), "summary").andExpect(status().isOk())
+                .andExpect(jsonPath("$.waitingAlertDays").value(2))
+                .andReturn().getResponse().getContentAsString();
+        return new Counts(JsonPath.read(body, "$.submitted"), JsonPath.read(body, "$.inReview"),
+                JsonPath.read(body, "$.waitingTooLong"));
+    }
+
+    @Test
+    void theQueueSummaryCountsNewClaimsAndThoseWaitingTooLong() throws Exception {
+        Counts before = summary();
+
+        String fresh = newClaim();
+        String freshOwner = customer;
+        String old = newClaim();
+        // Submitted three days ago and nobody has picked it up
+        Claim waiting = claims.findById(UUID.fromString(old)).orElseThrow();
+        waiting.backdateForDemo(ClaimStatus.SUBMITTED, Instant.now().minus(java.time.Duration.ofDays(3)));
+        claims.saveAndFlush(waiting);
+
+        assertThat(summary()).isEqualTo(new Counts(
+                before.submitted() + 2, before.inReview(), before.waitingTooLong() + 1));
+
+        // Starting the review takes a claim out of "new", whatever its age
+        move(adjuster, old, "IN_REVIEW", null).andExpect(status().isOk());
+        assertThat(summary()).isEqualTo(new Counts(
+                before.submitted() + 1, before.inReview() + 1, before.waitingTooLong()));
+
+        // A claim its customer deletes is no longer waiting for anyone
+        remove(freshOwner, fresh).andExpect(status().isNoContent());
+        assertThat(summary()).isEqualTo(new Counts(
+                before.submitted(), before.inReview() + 1, before.waitingTooLong()));
+    }
+
+    @Test
+    void onlyAdjustersSeeTheQueueSummary() throws Exception {
+        detail(newCustomerToken(), "summary").andExpect(status().isForbidden());
+    }
 }

@@ -1,5 +1,6 @@
 package com.kaungshanoo.claimdesk.claim;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -21,6 +22,12 @@ public interface ClaimRepository extends JpaRepository<Claim, UUID>, JpaSpecific
     Optional<Claim> findWithCustomerById(UUID id);
 
     boolean existsByCustomerId(UUID customerId);
+
+    /** Open claims: new ones waiting for an adjuster, and those in review. Both use the status index. */
+    long countByStatus(ClaimStatus status);
+
+    /** New claims nobody has picked up since before {@code cutoff}. */
+    long countByStatusAndCreatedAtBefore(ClaimStatus status, Instant cutoff);
 
     @Query(value = "SELECT nextval('claim_reference_seq')", nativeQuery = true)
     long nextReferenceNumber();

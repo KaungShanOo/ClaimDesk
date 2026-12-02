@@ -1,6 +1,8 @@
 <template>
   <div>
-    <h2 class="text-lg font-semibold">Claims</h2>
+    <QueueSummaryTiles :active="filters.status" @filter="(status) => apply({ status, page: 0 })" />
+
+    <h2 class="mt-8 text-lg font-semibold">Claims</h2>
     <form
       class="mt-4 flex flex-wrap items-end gap-3"
       @submit.prevent="apply({ search: search, page: 0 })"
@@ -9,7 +11,7 @@
         <span class="block font-medium text-slate-700">Status</span>
         <select
           :value="filters.status ?? ''"
-          class="mt-1 rounded-lg border border-slate-300 px-3 py-2"
+          class="mt-1 rounded-lg border border-slate-300 bg-white py-2 pr-10 pl-3"
           @change="
             apply({ status: ($event.target as HTMLSelectElement).value as ClaimStatus, page: 0 })
           "
@@ -24,7 +26,7 @@
         <span class="block font-medium text-slate-700">Type</span>
         <select
           :value="filters.type ?? ''"
-          class="mt-1 rounded-lg border border-slate-300 px-3 py-2"
+          class="mt-1 rounded-lg border border-slate-300 bg-white py-2 pr-10 pl-3"
           @change="
             apply({ type: ($event.target as HTMLSelectElement).value as ClaimType, page: 0 })
           "
@@ -103,6 +105,7 @@ import {
 } from '@/api/claims'
 import { ApiError } from '@/api/http'
 import ClaimTable from './ClaimTable.vue'
+import QueueSummaryTiles from './QueueSummaryTiles.vue'
 
 const route = useRoute()
 const router = useRouter()

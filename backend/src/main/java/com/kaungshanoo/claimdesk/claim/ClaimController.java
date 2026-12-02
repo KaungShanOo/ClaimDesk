@@ -9,6 +9,7 @@ import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.TransitionRequest;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.CreateClaimRequest;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.PageResponse;
+import com.kaungshanoo.claimdesk.claim.ClaimDtos.QueueSummary;
 import com.kaungshanoo.claimdesk.web.CurrentUser;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -68,6 +69,18 @@ public class ClaimController {
             @Parameter(description = "Zero-based page number") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size, at most 50") @RequestParam(defaultValue = "20") int size) {
         return claims.list(CurrentUser.from(jwt), status, type, search, page, size);
+    }
+
+    @Operation(
+            summary = "The adjuster queue at a glance",
+            description = "Adjusters only. How many claims are new (`SUBMITTED`) and in review, and how many new "
+                    + "ones have waited longer than `waitingAlertDays` days for an adjuster.")
+    @ApiResponse(responseCode = "200", description = "Queue counts")
+    @ApiResponse(responseCode = "403", description = "Not an adjuster")
+    @GetMapping("/summary")
+    @PreAuthorize("hasRole('ADJUSTER')")
+    QueueSummary summary() {
+        return claims.summary();
     }
 
     @Operation(

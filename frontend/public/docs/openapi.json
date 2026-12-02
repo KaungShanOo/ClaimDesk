@@ -320,6 +320,46 @@
         "tags" : [ "Claims" ]
       }
     },
+    "/api/claims/summary" : {
+      "get" : {
+        "description" : "Adjusters only. How many claims are new (`SUBMITTED`) and in review, and how many new ones have waited longer than `waitingAlertDays` days for an adjuster.",
+        "operationId" : "summary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QueueSummary"
+                }
+              }
+            },
+            "description" : "Queue counts"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing or expired token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not an adjuster"
+          }
+        },
+        "summary" : "The adjuster queue at a glance",
+        "tags" : [ "Claims" ]
+      }
+    },
     "/api/claims/{claimId}/attachments" : {
       "post" : {
         "description" : "Claim owner only. One PDF, PNG or JPEG of at most 10 MB. PUT the file to `url` with exactly the given `headers` within 10 minutes, then call complete.",
@@ -1248,6 +1288,27 @@
           "type" : {
             "type" : "string",
             "example" : "about:blank"
+          }
+        }
+      },
+      "QueueSummary" : {
+        "type" : "object",
+        "properties" : {
+          "inReview" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "submitted" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "waitingAlertDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "waitingTooLong" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },

@@ -98,6 +98,7 @@ Interactive docs (Swagger UI, with "Try it out") are at `/docs/index.html` in th
 | `GET` | `/api/auth/me` | Signed in | The current user |
 | `POST` | `/api/claims` | Customers | Submit a claim; starts as `SUBMITTED` |
 | `GET` | `/api/claims` | Signed in | Customers: their own claims. Adjusters: all claims, filtered by `status`, `type` and `search` (reference, customer name or email). Paged with `page` and `size` (max 50) |
+| `GET` | `/api/claims/summary` | Adjusters | Queue counts: new claims, claims in review, and new ones waiting more than 2 days |
 | `GET` | `/api/claims/{id}` | Owner or adjuster | One claim, with its full history, the statuses the viewer may move it to, and whether they may edit it |
 | `PUT` | `/api/claims/{id}` | Claim owner | Edit the claim while it's `SUBMITTED` |
 | `DELETE` | `/api/claims/{id}` | Claim owner | Delete the claim, its history and its files while it's `SUBMITTED` |

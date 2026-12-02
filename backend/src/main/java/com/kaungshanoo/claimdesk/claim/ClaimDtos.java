@@ -95,6 +95,12 @@ public final class ClaimDtos {
             Set<ClaimStatus> nextStatuses,
             boolean editable) {}
 
+    /**
+     * The adjuster queue at a glance: new claims waiting for an adjuster, claims in review, and how many new
+     * claims have waited longer than {@code waitingAlertDays} days.
+     */
+    public record QueueSummary(long submitted, long inReview, long waitingTooLong, int waitingAlertDays) {}
+
     /** A page of results in a stable shape, rather than serializing Spring's Page directly. */
     public record PageResponse<T>(List<T> items, int page, int size, long totalItems, int totalPages) {
         static <T> PageResponse<T> from(Page<T> page) {
