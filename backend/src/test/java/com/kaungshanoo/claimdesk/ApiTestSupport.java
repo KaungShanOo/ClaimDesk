@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.ResultActions;
             // Every test signs in as the same demo adjuster in one shared context, so a limit would fail tests at
             // random; RateLimiterTest and RateLimitFilterTest cover it instead
             "app.rate-limit.requests-per-minute=0",
+            "app.rate-limit.exports-per-minute=0",
             // API docs (OpenApiSpecTests): stable key order so the committed spec diffs cleanly, and only the
             // error responses each endpoint declares instead of every exception handler on every endpoint
             "springdoc.writer-with-order-by-keys=true",

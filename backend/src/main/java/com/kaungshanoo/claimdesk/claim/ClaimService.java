@@ -16,9 +16,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -29,6 +31,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class ClaimService {
 
     static final int MAX_PAGE_SIZE = 50;
+
+    /**
+     * The most claims one CSV export holds; beyond this, narrow the filters. Keep MAX_EXPORT_ROWS in
+     * frontend/src/api/claims.ts the same: the adjuster queue uses it to warn when an export is cut off.
+     */
+    static final int MAX_EXPORT_ROWS = 5000;
+
+    private static final Set<ClaimStatus> DECIDED = Set.of(ClaimStatus.APPROVED, ClaimStatus.REJECTED);
 
     /** A new claim nobody has started reviewing after this many days is flagged in the adjuster queue. */
     static final int WAITING_ALERT_DAYS = 2;
@@ -79,7 +89,7 @@ public class ClaimService {
         return ClaimResponse.from(claims.findWithCustomerById(claim.getId()).orElseThrow());
     }
 
-    /** Customers only ever see their own claims; adjusters see all, and can search by customer. */
+    /** One page of the claims this user may see (see {@link #visibleClaims}), at most {@link #MAX_PAGE_SIZE} long. */
     @Transactional(readOnly = true)
     public PageResponse<ClaimResponse> list(
             CurrentUser user,
@@ -91,6 +101,44 @@ public class ClaimService {
             Sort.Direction direction,
             int page,
             int size) {
+        var pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
+                sort.toSort(direction));
+        var spec = visibleClaims(user, status, type, search, mine);
+        return PageResponse.from(claims.findAll(spec, pageable).map(ClaimResponse::from));
+    }
+
+    /**
+     * Adjusters only (the controller checks): the claims the list shows with the same filters and sort, all pages
+     * up to {@link #MAX_EXPORT_ROWS}, each with its approval or rejection, and how many matched in all.
+     * The decisions come in one query, not one per claim.
+     */
+    @Transactional(readOnly = true)
+    public ClaimCsv.Export export(
+            CurrentUser user,
+            ClaimStatus status,
+            ClaimType type,
+            String search,
+            boolean mine,
+            ClaimSort sort,
+            Sort.Direction direction) {
+        var spec = visibleClaims(user, status, type, search, mine);
+        var page = claims.findAll(spec, PageRequest.of(0, MAX_EXPORT_ROWS, sort.toSort(direction)));
+        var found = page.getContent();
+        var ids = found.stream().map(Claim::getId).toList();
+        Map<UUID, ClaimEvent> decisions = ids.isEmpty()
+                ? Map.of()
+                : events.findDecisions(ids, ClaimEventKind.STATUS_CHANGED, DECIDED).stream()
+                        // Decided claims are final, so each has at most one decision
+                        .collect(Collectors.toMap(event -> event.getClaim().getId(), event -> event, (a, b) -> a));
+        var rows = found.stream().map(claim -> new ClaimCsv.Row(claim, decisions.get(claim.getId()))).toList();
+        return new ClaimCsv.Export(rows, page.getTotalElements());
+    }
+
+    /** Customers only ever see their own claims; adjusters see all, and can search by customer. */
+    private Specification<Claim> visibleClaims(
+            CurrentUser user, ClaimStatus status, ClaimType type, String search, boolean mine) {
         boolean adjuster = user.role() == Role.ADJUSTER;
         var filters = new ArrayList<Specification<Claim>>();
         filters.add(ClaimSpecifications.hasStatus(status));
@@ -99,12 +147,7 @@ public class ClaimService {
         // An adjuster's own work: claims they're reviewing or have decided
         filters.add(adjuster && mine ? ClaimSpecifications.reviewedBy(user.id()) : null);
         filters.removeIf(Objects::isNull);
-        var spec = Specification.allOf(filters);
-        var pageable = PageRequest.of(
-                Math.max(page, 0),
-                Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                sort.toSort(direction));
-        return PageResponse.from(claims.findAll(spec, pageable).map(ClaimResponse::from));
+        return Specification.allOf(filters);
     }
 
     /** Adjusters only (the controller checks): what's waiting in the queue. */

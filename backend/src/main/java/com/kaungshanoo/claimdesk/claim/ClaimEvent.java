@@ -90,6 +90,10 @@ public class ClaimEvent {
         return kind == ClaimEventKind.TAKEN_OVER;
     }
 
+    Claim getClaim() {
+        return claim;
+    }
+
     public String getNote() {
         return note;
     }

@@ -2,6 +2,9 @@ package com.kaungshanoo.claimdesk.claim;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.ClaimDetailResponse;
@@ -11,10 +14,16 @@ import com.kaungshanoo.claimdesk.claim.ClaimDtos.CreateClaimRequest;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.PageResponse;
 import com.kaungshanoo.claimdesk.claim.ClaimDtos.QueueSummary;
 import com.kaungshanoo.claimdesk.web.CurrentUser;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.io.IOException;
 import java.net.URI;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -36,10 +45,14 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Claims", description = "Submit, list and review claims")
 public class ClaimController {
 
-    private final ClaimService claims;
+    static final String TOTAL_COUNT_HEADER = "X-Total-Count";
 
-    public ClaimController(ClaimService claims) {
+    private final ClaimService claims;
+    private final Clock clock;
+
+    public ClaimController(ClaimService claims, Clock clock) {
         this.claims = claims;
+        this.clock = clock;
     }
 
     /** Only customers file claims; adjusters review them. */
@@ -77,6 +90,53 @@ public class ClaimController {
             @Parameter(description = "Zero-based page number") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size, at most 50") @RequestParam(defaultValue = "20") int size) {
         return claims.list(CurrentUser.from(jwt), status, type, search, mine, sort, direction, page, size);
+    }
+
+    @Operation(
+            summary = "Download claims as CSV",
+            description = "Adjusters only. The claims the list returns for the same filters and sort, every page up "
+                    + "to the first " + ClaimService.MAX_EXPORT_ROWS + ", with each decision's time and note. Opens in "
+                    + "Excel, Google Sheets and Numbers; text that would start a spreadsheet formula is prefixed "
+                    + "with `'`.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "A CSV file",
+            headers = @Header(
+                    name = ClaimController.TOTAL_COUNT_HEADER,
+                    description = "How many claims matched in all; more than the file holds when it was cut off",
+                    schema = @Schema(type = "integer")),
+            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string")))
+    @ApiResponse(responseCode = "400", description = "Unknown status, type or sort")
+    @ApiResponse(responseCode = "403", description = "Not an adjuster")
+    @GetMapping("/export")
+    @PreAuthorize("hasRole('ADJUSTER')")
+    void export(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) ClaimStatus status,
+            @RequestParam(required = false) ClaimType type,
+            @Parameter(description = "Matches the reference, customer name or customer email")
+                    @RequestParam(required = false)
+                    String search,
+            @Parameter(description = "Only claims the caller is reviewing or has decided")
+                    @RequestParam(defaultValue = "false")
+                    boolean mine,
+            @Parameter(description = "The column to sort by; ties are broken newest first")
+                    @RequestParam(defaultValue = "SUBMITTED")
+                    ClaimSort sort,
+            @Parameter(description = "`ASC` or `DESC`") @RequestParam(defaultValue = "DESC") Sort.Direction direction,
+            HttpServletResponse response)
+            throws IOException {
+        // Load everything first, so an error still becomes a normal error response rather than half a file
+        var export = claims.export(CurrentUser.from(jwt), status, type, search, mine, sort, direction);
+        String fileName = "claims-%s.csv".formatted(LocalDate.now(clock));
+        response.setContentType("text/csv");
+        response.setCharacterEncoding("UTF-8");
+        response.setHeader(
+                HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition.attachment().filename(fileName).build().toString());
+        // So an API client can tell the file was cut off at the limit
+        response.setHeader(TOTAL_COUNT_HEADER, String.valueOf(export.totalMatching()));
+        ClaimCsv.write(export.rows(), response.getWriter());
     }
 
     @Operation(

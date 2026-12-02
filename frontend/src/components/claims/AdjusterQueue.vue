@@ -91,7 +91,30 @@
       <div
         class="mt-4 flex items-center justify-between text-sm text-slate-600 dark:text-slate-400"
       >
-        <span>{{ page.totalItems }} {{ page.totalItems === 1 ? 'claim' : 'claims' }}</span>
+        <div class="flex items-center gap-4">
+          <span>{{ page.totalItems }} {{ page.totalItems === 1 ? 'claim' : 'claims' }}</span>
+          <!-- What's shown, every page: the applied filters and sort, not unsubmitted search text -->
+          <button
+            type="button"
+            data-test="export"
+            :disabled="exporting"
+            class="rounded border border-slate-300 dark:border-slate-600 px-3 py-1 font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60"
+            @click="exportCsv"
+          >
+            {{ exporting ? 'Exporting…' : 'Export CSV' }}
+          </button>
+          <span v-if="page.totalItems > MAX_EXPORT_ROWS" data-test="export-limit">
+            Exports the first {{ MAX_EXPORT_ROWS.toLocaleString('en-US') }}
+          </span>
+          <span
+            v-if="exportError"
+            class="text-red-600 dark:text-red-400"
+            role="alert"
+            data-test="export-error"
+          >
+            {{ exportError }}
+          </span>
+        </div>
         <div v-if="page.totalPages > 1" class="flex items-center gap-3">
           <button
             type="button"
@@ -122,6 +145,8 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   CLAIM_STATUSES,
   CLAIM_TYPES,
+  MAX_EXPORT_ROWS,
+  exportClaims,
   listClaims,
   type Claim,
   type ClaimFilters,
@@ -167,6 +192,21 @@ const filters = computed<ClaimFilters>(() => ({
   sort: sortFromQuery(route.query.sort, route.query.direction),
   page: Number(route.query.page) || 0,
 }))
+
+const exporting = ref(false)
+const exportError = ref('')
+
+async function exportCsv() {
+  exporting.value = true
+  exportError.value = ''
+  try {
+    await exportClaims(filters.value)
+  } catch (e) {
+    exportError.value = e instanceof ApiError ? e.message : 'Could not export claims.'
+  } finally {
+    exporting.value = false
+  }
+}
 
 // Coming back to the tab refreshes the queue, but not if it loaded moments ago
 const REFRESH_ON_RETURN_AFTER_MS = 30_000
@@ -229,6 +269,8 @@ function sameQuery(a: Record<string, string>, b: Record<string, unknown>) {
 }
 
 watch(filters, load, { immediate: true })
+// An export error was about the previous view, not this one
+watch(filters, () => (exportError.value = ''))
 
 function refreshOnReturn() {
   if (document.visibilityState === 'visible') refresh(REFRESH_ON_RETURN_AFTER_MS)

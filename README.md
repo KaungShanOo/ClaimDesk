@@ -99,6 +99,7 @@ Interactive docs (Swagger UI, with "Try it out") are at `/docs/index.html` in th
 | `GET` | `/api/auth/me` | Signed in | The current user |
 | `POST` | `/api/claims` | Customers | Submit a claim; starts as `SUBMITTED` |
 | `GET` | `/api/claims` | Signed in | Customers: their own claims. Adjusters: all claims, filtered by `status`, `type` and `search` (reference, customer name or email). Sorted by `sort` (`SUBMITTED`, `REFERENCE`, `CUSTOMER`, `TYPE`, `INCIDENT_DATE`, `AMOUNT`, `STATUS` or `REVIEWER`) and `direction` (`ASC` or `DESC`), newest first by default. Paged with `page` and `size` (max 50) |
+| `GET` | `/api/claims/export` | Adjusters | The claim list as a CSV file: same filters and sort, every page up to 5,000 claims, with each decision's time and note. `X-Total-Count` says how many matched, so a cut-off file can be told apart |
 | `GET` | `/api/claims/summary` | Adjusters | Queue counts: new claims, claims in review, and new ones waiting more than 2 days |
 | `GET` | `/api/claims/{id}` | Owner or adjuster | One claim, with its full history, the statuses the viewer may move it to, and whether they may edit it |
 | `PUT` | `/api/claims/{id}` | Claim owner | Edit the claim while it's `SUBMITTED` |
@@ -138,6 +139,7 @@ cd backend && ./mvnw test -Dtest=OpenApiSpecTests -Dopenapi.write=true
 - [x] Live demo with demo logins on free hosting (Vercel, Render, Neon, Cloudflare R2; see [docs/DEPLOY.md](docs/DEPLOY.md))
 - [x] API docs (OpenAPI), architecture diagram
 - [x] Day/Night mode: follows the system setting until the user picks one
+- [x] CSV export: adjusters download the filtered, sorted claim list for Excel or Google Sheets
 
 ## Claim workflow
 
@@ -203,6 +205,7 @@ POST /transitions ──▶ one transaction: update claim + add history event + 
 - **Other customers' claims return 404, not 403.** A customer asking for someone else's claim gets the same answer as for a claim that doesn't exist, so claim IDs can't be probed.
 - **One query per page of claims.** The claim list loads each claim's customer in the same query (`@EntityGraph`) instead of one extra query per row, and the database has indexes for the two list views: a customer's claims, and the adjuster queue by status.
 - **The claim list is sorted by the database, not the browser.** The adjuster queue shows 20 claims a page, so sorting in the browser would only reorder the page on screen. The API sorts before paging, by a fixed list of columns so a request can't sort by arbitrary properties. Ties are broken newest first, so claims don't jump between pages, and claims without a reviewer come last either way. The sort is in the URL like the filters, so a sorted view can be bookmarked.
+- **CSV export is safe to open in Excel.** Customers write the descriptions, so a cell starting with `=`, `+`, `-` or `@` (even after spaces) gets a leading `'` and opens as text instead of running as a formula (CSV injection). The file starts with a UTF-8 byte order mark so Excel shows names in any language correctly, amounts are plain numbers and times are UTC, so they sort and add up. CSV rather than `.xlsx` keeps it to one small class with no extra library, and every spreadsheet app opens it. The export reuses the list's filters and sort, so it holds exactly what the adjuster is looking at. One export loads up to 5,000 claims, so it has its own rate limit of 5 a minute per user on top of the general one.
 - **Readable claim numbers.** Claims have a UUID for the API and a separate `CLM-000042` reference from a database sequence for people to quote.
 - **The workflow lives in the domain model.** `ClaimStatus` defines which moves are allowed and `Claim.moveTo` enforces them, so no code path can skip review or reopen a decision. The API returns the allowed next statuses, and the UI only offers those, so the rules exist in one place.
 - **Two adjusters can't overwrite each other.** A claim that's already decided rejects a second decision with a 409, and optimistic locking (`@Version`) catches two changes made at the same moment. A test proves the lock by saving a stale copy of a claim.
