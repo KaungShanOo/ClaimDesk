@@ -35,17 +35,19 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper json) throws Exception {
         var problems = new SecurityProblemResponses(json);
         return http
-                // No cookies or sessions, so CSRF protection isn't needed
+                // The login cookie is guarded against CSRF by SameSite=Strict and BearerOrCookieTokenResolver's
+                // header check, so Spring's session-based CSRF tokens aren't used
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/ping", "/actuator/health").permitAll()
-                        .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/logout").permitAll()
                         .anyRequest().authenticated())
                 // 401 and 403 as problem bodies, like every other error: for a missing token, a bad or expired one,
                 // and a signed-in user without the right role
                 .exceptionHandling(e -> e.authenticationEntryPoint(problems).accessDeniedHandler(problems))
                 .oauth2ResourceServer(oauth -> oauth
+                        .bearerTokenResolver(new BearerOrCookieTokenResolver())
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter()))
                         .authenticationEntryPoint(problems)
                         .accessDeniedHandler(problems))

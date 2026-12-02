@@ -24,7 +24,7 @@
   "paths" : {
     "/api/auth/login" : {
       "post" : {
-        "description" : "Returns a token that lasts one hour. Demo accounts: `customer@demo.claimdesk.dev` and `adjuster@demo.claimdesk.dev`, password `demo-password`.",
+        "description" : "Returns a token that lasts one hour, for the `Authorization: Bearer` header, and sets it as an HttpOnly cookie for browsers. Demo accounts: `customer@demo.claimdesk.dev` and `adjuster@demo.claimdesk.dev`, password `demo-password`.",
         "operationId" : "login",
         "requestBody" : {
           "content" : {
@@ -73,6 +73,20 @@
         "tags" : [ "Auth" ]
       }
     },
+    "/api/auth/logout" : {
+      "post" : {
+        "description" : "Deletes the session cookie. A token held elsewhere stays valid until it expires.",
+        "operationId" : "logout",
+        "responses" : {
+          "204" : {
+            "description" : "Logged out"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Log out",
+        "tags" : [ "Auth" ]
+      }
+    },
     "/api/auth/me" : {
       "get" : {
         "operationId" : "me",
@@ -104,7 +118,7 @@
     },
     "/api/auth/register" : {
       "post" : {
-        "description" : "Always creates a customer, whatever role the request asks for. Returns a token, like logging in. Turned off on the public demo.",
+        "description" : "Always creates a customer, whatever role the request asks for. Logs in like `/login` does. Turned off on the public demo.",
         "operationId" : "register",
         "requestBody" : {
           "content" : {

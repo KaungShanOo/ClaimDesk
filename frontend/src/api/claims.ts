@@ -88,23 +88,20 @@ export function claimQuery(filters: ClaimFilters, size = 20): string {
   return params.toString()
 }
 
-export const listClaims = (token: string | null, filters: ClaimFilters = {}, size = 20) =>
-  api<Page<Claim>>(`/claims?${claimQuery(filters, size)}`, { token })
+export const listClaims = (filters: ClaimFilters = {}, size = 20) =>
+  api<Page<Claim>>(`/claims?${claimQuery(filters, size)}`)
 
-export const getClaim = (token: string | null, id: string) =>
-  api<ClaimDetail>(`/claims/${encodeURIComponent(id)}`, { token })
+export const getClaim = (id: string) => api<ClaimDetail>(`/claims/${encodeURIComponent(id)}`)
 
-export const moveClaim = (token: string | null, id: string, status: ClaimStatus, note: string) =>
+export const moveClaim = (id: string, status: ClaimStatus, note: string) =>
   api<ClaimDetail>(`/claims/${encodeURIComponent(id)}/transitions`, {
     method: 'POST',
-    token,
     body: { status, note: note.trim() || null },
   })
 
-export const createClaim = (token: string | null, claim: NewClaim) =>
+export const createClaim = (claim: NewClaim) =>
   api<Claim>('/claims', {
     method: 'POST',
-    token,
     // Send exactly what was typed; the server validates and explains any problem
     body: {
       type: claim.type || null,
@@ -131,15 +128,10 @@ interface UploadTicket {
  * Uploads one file: asks the API for a signed link, PUTs the file straight to storage, then asks the API
  * to verify it. Throws ApiError with the server's message if any step is refused.
  */
-export async function uploadDocument(
-  token: string | null,
-  claimId: string,
-  file: File,
-): Promise<Attachment> {
+export async function uploadDocument(claimId: string, file: File): Promise<Attachment> {
   const base = `/claims/${encodeURIComponent(claimId)}/attachments`
   const ticket = await api<UploadTicket>(base, {
     method: 'POST',
-    token,
     body: { fileName: file.name, contentType: file.type, sizeBytes: file.size },
   })
   let res: Response
@@ -149,11 +141,10 @@ export async function uploadDocument(
     throw new ApiError(0, "The upload didn't go through. Check your connection and try again.")
   }
   if (!res.ok) throw new ApiError(res.status, 'Storage refused the upload. Please try again.')
-  return api<Attachment>(`${base}/${ticket.attachmentId}/complete`, { method: 'POST', token })
+  return api<Attachment>(`${base}/${ticket.attachmentId}/complete`, { method: 'POST' })
 }
 
-export const getDownloadLink = (token: string | null, claimId: string, attachmentId: string) =>
+export const getDownloadLink = (claimId: string, attachmentId: string) =>
   api<{ url: string }>(
     `/claims/${encodeURIComponent(claimId)}/attachments/${encodeURIComponent(attachmentId)}/download`,
-    { token },
   )

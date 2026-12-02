@@ -95,7 +95,7 @@ watch(
     claim.value = null
     error.value = ''
     try {
-      claim.value = await getClaim(auth.token, id)
+      claim.value = await getClaim(id)
     } catch (e) {
       error.value =
         e instanceof ApiError && (e.status === 404 || e.status === 400)

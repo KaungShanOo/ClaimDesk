@@ -81,10 +81,8 @@ import { RouterLink, useRouter } from 'vue-router'
 import TextField from '@/components/TextField.vue'
 import { CLAIM_TYPES, createClaim, type NewClaim } from '@/api/claims'
 import { ApiError } from '@/api/http'
-import { useAuthStore } from '@/stores/auth'
 import { todayIso } from '@/utils/format'
 
-const auth = useAuthStore()
 const router = useRouter()
 const today = todayIso()
 
@@ -98,7 +96,7 @@ async function submit() {
   fieldErrors.value = {}
   busy.value = true
   try {
-    const claim = await createClaim(auth.token, form)
+    const claim = await createClaim(form)
     await router.push(`/claims/${claim.id}`)
   } catch (e) {
     if (e instanceof ApiError) {

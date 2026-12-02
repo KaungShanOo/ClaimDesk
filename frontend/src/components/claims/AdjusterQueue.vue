@@ -102,10 +102,8 @@ import {
   type Page,
 } from '@/api/claims'
 import { ApiError } from '@/api/http'
-import { useAuthStore } from '@/stores/auth'
 import ClaimTable from './ClaimTable.vue'
 
-const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -138,7 +136,7 @@ watch(
   async (current) => {
     error.value = ''
     try {
-      page.value = await listClaims(auth.token, current)
+      page.value = await listClaims(current)
     } catch (e) {
       error.value = e instanceof ApiError ? e.message : 'Could not load claims.'
     }
