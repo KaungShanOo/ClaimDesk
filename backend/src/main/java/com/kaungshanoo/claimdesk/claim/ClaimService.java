@@ -82,7 +82,15 @@ public class ClaimService {
     /** Customers only ever see their own claims; adjusters see all, and can search by customer. */
     @Transactional(readOnly = true)
     public PageResponse<ClaimResponse> list(
-            CurrentUser user, ClaimStatus status, ClaimType type, String search, boolean mine, int page, int size) {
+            CurrentUser user,
+            ClaimStatus status,
+            ClaimType type,
+            String search,
+            boolean mine,
+            ClaimSort sort,
+            Sort.Direction direction,
+            int page,
+            int size) {
         boolean adjuster = user.role() == Role.ADJUSTER;
         var filters = new ArrayList<Specification<Claim>>();
         filters.add(ClaimSpecifications.hasStatus(status));
@@ -95,7 +103,7 @@ public class ClaimService {
         var pageable = PageRequest.of(
                 Math.max(page, 0),
                 Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("reference")));
+                sort.toSort(direction));
         return PageResponse.from(claims.findAll(spec, pageable).map(ClaimResponse::from));
     }
 

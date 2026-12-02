@@ -78,7 +78,14 @@
       No claims match these filters.
     </div>
     <template v-else>
-      <ClaimTable class="mt-6" :claims="page.items" show-customer show-reviewer />
+      <ClaimTable
+        class="mt-6"
+        :claims="page.items"
+        show-customer
+        show-reviewer
+        :sort="filters.sort ?? NEWEST_FIRST"
+        @sort="(sort) => apply({ sort, page: 0 })"
+      />
       <div class="mt-4 flex items-center justify-between text-sm text-slate-600">
         <span>{{ page.totalItems }} {{ page.totalItems === 1 ? 'claim' : 'claims' }}</span>
         <div v-if="page.totalPages > 1" class="flex items-center gap-3">
@@ -114,6 +121,8 @@ import {
   listClaims,
   type Claim,
   type ClaimFilters,
+  type ClaimSortKey,
+  type ClaimSorting,
   type ClaimStatus,
   type ClaimType,
   type Page,
@@ -127,12 +136,31 @@ const router = useRouter()
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
 
+const NEWEST_FIRST: ClaimSorting = { by: 'SUBMITTED', direction: 'DESC' }
+const SORT_KEYS: ClaimSortKey[] = [
+  'SUBMITTED',
+  'REFERENCE',
+  'CUSTOMER',
+  'TYPE',
+  'INCIDENT_DATE',
+  'AMOUNT',
+  'STATUS',
+  'REVIEWER',
+]
+
+/** The sort in the URL; a hand-edited or stale value falls back to newest first instead of an error. */
+function sortFromQuery(by: unknown, direction: unknown): ClaimSorting | undefined {
+  if (!SORT_KEYS.includes(by as ClaimSortKey)) return undefined
+  return { by: by as ClaimSortKey, direction: direction === 'ASC' ? 'ASC' : 'DESC' }
+}
+
 // Filters live in the URL, so a filtered view can be bookmarked and the back button works
 const filters = computed<ClaimFilters>(() => ({
   status: text(route.query.status) as ClaimStatus | undefined,
   type: text(route.query.type) as ClaimType | undefined,
   search: text(route.query.search),
   mine: route.query.mine === 'true',
+  sort: sortFromQuery(route.query.sort, route.query.direction),
   page: Number(route.query.page) || 0,
 }))
 
@@ -180,6 +208,10 @@ function apply(changes: Partial<ClaimFilters>) {
   if (next.type) query.type = next.type
   if (next.search?.trim()) query.search = next.search.trim()
   if (next.mine) query.mine = 'true'
+  if (next.sort && !(next.sort.by === 'SUBMITTED' && next.sort.direction === 'DESC')) {
+    query.sort = next.sort.by
+    query.direction = next.sort.direction
+  }
   if (next.page) query.page = String(next.page)
   // Same filters means the URL won't change and the watch below won't fire, so load directly:
   // pressing Search again must always fetch the latest claims

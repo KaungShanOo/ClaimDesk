@@ -215,6 +215,26 @@
             "default" : false
           }
         }, {
+          "description" : "The column to sort by; ties are broken newest first",
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "SUBMITTED",
+            "enum" : [ "SUBMITTED", "REFERENCE", "CUSTOMER", "TYPE", "INCIDENT_DATE", "AMOUNT", "STATUS", "REVIEWER" ]
+          }
+        }, {
+          "description" : "`ASC` or `DESC`",
+          "in" : "query",
+          "name" : "direction",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "DESC",
+            "enum" : [ "ASC", "DESC" ]
+          }
+        }, {
           "description" : "Zero-based page number",
           "in" : "query",
           "name" : "page",
@@ -267,7 +287,7 @@
             "description" : "Missing or expired token"
           }
         },
-        "summary" : "List claims, newest first",
+        "summary" : "List claims, newest first unless sorted otherwise",
         "tags" : [ "Claims" ]
       },
       "post" : {

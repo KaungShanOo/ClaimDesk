@@ -22,16 +22,22 @@ function stubServer() {
   }
 }
 
-async function mountQueue() {
+async function mountQueue(path = '/') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/', component: AdjusterQueue }],
   })
-  await router.push('/')
+  await router.push(path)
   const wrapper = mount(AdjusterQueue, { global: { plugins: [router] } })
   await flushPromises()
   return wrapper
 }
+
+const listUrls = () =>
+  vi
+    .mocked(globalThis.fetch)
+    .mock.calls.map(([url]) => String(url))
+    .filter((url) => !url.includes('/summary'))
 
 function setVisibility(state: 'visible' | 'hidden') {
   Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
@@ -132,5 +138,19 @@ describe('AdjusterQueue refreshing', () => {
       .filter((url) => !url.includes('/summary'))
     expect(lists[lists.length - 1]).toContain('mine=true')
     expect((wrapper.get('[data-test="mine"]').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('asks the server for the sort in the URL', async () => {
+    stubServer()
+    await mountQueue('/?sort=AMOUNT&direction=ASC')
+
+    expect(listUrls()[0]).toContain('sort=AMOUNT&direction=ASC')
+  })
+
+  it('falls back to newest first for an unknown sort in the URL', async () => {
+    stubServer()
+    await mountQueue('/?sort=description')
+
+    expect(listUrls()[0]).not.toContain('sort=')
   })
 })

@@ -89,12 +89,31 @@ export interface Page<T> {
   totalPages: number
 }
 
+/** The columns the claim list can be sorted by. SUBMITTED (newest first) is the server's default. */
+export type ClaimSortKey =
+  | 'SUBMITTED'
+  | 'REFERENCE'
+  | 'CUSTOMER'
+  | 'TYPE'
+  | 'INCIDENT_DATE'
+  | 'AMOUNT'
+  | 'STATUS'
+  | 'REVIEWER'
+export type SortDirection = 'ASC' | 'DESC'
+
+export interface ClaimSorting {
+  by: ClaimSortKey
+  direction: SortDirection
+}
+
 export interface ClaimFilters {
   status?: ClaimStatus
   type?: ClaimType
   search?: string
   /** Adjusters: only claims they're reviewing or have decided */
   mine?: boolean
+  /** Unset means newest first */
+  sort?: ClaimSorting
   page?: number
 }
 
@@ -112,6 +131,10 @@ export function claimQuery(filters: ClaimFilters, size = 20): string {
   if (filters.type) params.set('type', filters.type)
   if (filters.search?.trim()) params.set('search', filters.search.trim())
   if (filters.mine) params.set('mine', 'true')
+  if (filters.sort) {
+    params.set('sort', filters.sort.by)
+    params.set('direction', filters.sort.direction)
+  }
   if (filters.page) params.set('page', String(filters.page))
   params.set('size', String(size))
   return params.toString()

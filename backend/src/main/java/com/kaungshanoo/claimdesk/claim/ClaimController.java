@@ -14,6 +14,7 @@ import com.kaungshanoo.claimdesk.web.CurrentUser;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -54,7 +55,7 @@ public class ClaimController {
     }
 
     @Operation(
-            summary = "List claims, newest first",
+            summary = "List claims, newest first unless sorted otherwise",
             description = "Customers see their own claims. Adjusters see all claims and can filter them.")
     @ApiResponse(responseCode = "200", description = "A page of claims")
     @ApiResponse(responseCode = "400", description = "Unknown status or type")
@@ -69,9 +70,13 @@ public class ClaimController {
             @Parameter(description = "Adjusters: only claims they're reviewing or have decided")
                     @RequestParam(defaultValue = "false")
                     boolean mine,
+            @Parameter(description = "The column to sort by; ties are broken newest first")
+                    @RequestParam(defaultValue = "SUBMITTED")
+                    ClaimSort sort,
+            @Parameter(description = "`ASC` or `DESC`") @RequestParam(defaultValue = "DESC") Sort.Direction direction,
             @Parameter(description = "Zero-based page number") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size, at most 50") @RequestParam(defaultValue = "20") int size) {
-        return claims.list(CurrentUser.from(jwt), status, type, search, mine, page, size);
+        return claims.list(CurrentUser.from(jwt), status, type, search, mine, sort, direction, page, size);
     }
 
     @Operation(

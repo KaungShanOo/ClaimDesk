@@ -17,26 +17,43 @@
     >
       You haven't submitted any claims yet.
     </div>
-    <ClaimTable v-else class="mt-4" :claims="page.items" />
+    <ClaimTable v-else class="mt-4" :claims="page.items" :sort="sort" @sort="changeSort" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { listClaims, type Claim, type Page } from '@/api/claims'
+import { listClaims, type Claim, type ClaimSorting, type Page } from '@/api/claims'
 import { ApiError } from '@/api/http'
 import ClaimTable from './ClaimTable.vue'
 
 const page = ref<Page<Claim> | null>(null)
 const error = ref('')
+const sort = ref<ClaimSorting>({ by: 'SUBMITTED', direction: 'DESC' })
+let loads = 0
 
-onMounted(async () => {
+async function load() {
+  const request = ++loads
   try {
-    // One page of up to 50 (the server's limit) covers a customer's claims; paging can come later if needed
-    page.value = await listClaims({}, 50)
+    // One page of up to 50 (the server's limit) covers a customer's claims; paging can come later if needed.
+    // Sorted by the server all the same, so the order stays right if paging is added.
+    const result = await listClaims({ sort: sort.value }, 50)
+    // A slower, older request must not overwrite a newer one
+    if (request === loads) {
+      page.value = result
+      error.value = ''
+    }
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Could not load your claims.'
+    if (request === loads)
+      error.value = e instanceof ApiError ? e.message : 'Could not load your claims.'
   }
-})
+}
+
+function changeSort(next: ClaimSorting) {
+  sort.value = next
+  load()
+}
+
+onMounted(load)
 </script>

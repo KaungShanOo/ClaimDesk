@@ -1,5 +1,6 @@
 package com.kaungshanoo.claimdesk.claim;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasItem;
@@ -14,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.kaungshanoo.claimdesk.ApiTestSupport;
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -156,7 +159,40 @@ class ClaimIntegrationTests extends ApiTestSupport {
     }
 
     @Test
+    void adjustersSortByAColumnEitherWay() throws Exception {
+        List<Double> ascending = JsonPath.read(
+                getAs(adjusterToken(), "/api/claims?search=demo customer&sort=AMOUNT&direction=ASC")
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString(),
+                "$.items[*].amountClaimed");
+        List<Double> descending = JsonPath.read(
+                getAs(adjusterToken(), "/api/claims?search=demo customer&sort=AMOUNT&direction=DESC")
+                        .andReturn().getResponse().getContentAsString(),
+                "$.items[*].amountClaimed");
+
+        assertThat(ascending).hasSize(5).isSortedAccordingTo(Comparator.naturalOrder());
+        assertThat(descending).hasSize(5).isSortedAccordingTo(Comparator.reverseOrder());
+    }
+
+    @Test
+    void claimsWithoutAReviewerComeLastWhenSortedByReviewer() throws Exception {
+        for (String direction : List.of("ASC", "DESC")) {
+            List<Object> reviewers = JsonPath.read(
+                    getAs(adjusterToken(), "/api/claims?search=demo customer&sort=REVIEWER&direction=" + direction)
+                            .andExpect(status().isOk())
+                            .andReturn().getResponse().getContentAsString(),
+                    "$.items[*].reviewer");
+            // The seeded claims include new ones nobody reviews yet, and reviewed ones
+            int firstUnassigned = reviewers.indexOf(null);
+            assertThat(firstUnassigned).isPositive();
+            assertThat(reviewers.subList(firstUnassigned, reviewers.size())).containsOnlyNulls();
+        }
+    }
+
+    @Test
     void badFilterValuesAreBadRequests() throws Exception {
+        getAs(adjusterToken(), "/api/claims?sort=description").andExpect(status().isBadRequest());
+        getAs(adjusterToken(), "/api/claims?direction=UP").andExpect(status().isBadRequest());
         getAs(adjusterToken(), "/api/claims?status=OPEN").andExpect(status().isBadRequest());
         getAs(adjusterToken(), "/api/claims/not-a-uuid").andExpect(status().isBadRequest());
     }
